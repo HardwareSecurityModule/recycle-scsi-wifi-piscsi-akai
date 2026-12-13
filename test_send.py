@@ -50,7 +50,7 @@ class TestSend(unittest.TestCase):
         with patch("review.submit") as submit:
             submit.return_value=dict(program="DRUMS",program_number=2,verified=[1]*4,groups=4)
             self.assertTrue(review(path,"pi@example",dialog))
-        self.assertEqual(dialog.call_count,2)
+        self.assertEqual(dialog.call_count,1)
         for call in dialog.call_args_list:
             self.assertIn("36   HIT1\n37   HIT2\n38   HIT3\n39   HIT4",call.args[0])
 
@@ -96,11 +96,26 @@ class TestSend(unittest.TestCase):
         path=Mock()
         path.read_bytes.return_value=example()
         with patch("review.submit") as submit:
-            self.assertFalse(review(path,"pi@example",lambda text,flags: 7))
-            submit.assert_not_called()
-            submit.return_value=dict(program="TEST",program_number=1,verified={"TEST":"ok"},groups=1)
-            self.assertTrue(review(path,"pi@example",lambda text,flags: 6))
+            dialog=Mock()
+            def transfer(job,host):
+                dialog.assert_not_called()
+                return dict(program="TEST",program_number=1,verified={"TEST":"ok"},groups=1)
+            submit.side_effect=transfer
+            self.assertTrue(review(path,"pi@example",dialog))
             submit.assert_called_once()
+            dialog.assert_called_once()
+            self.assertEqual(dialog.call_args.args[1],0x40)
+
+    def test_failed_transfer_reports_once(self):
+        from review import review
+        path,dialog=Mock(),Mock()
+        path.read_bytes.return_value=example()
+        with patch("review.submit",side_effect=RuntimeError("duplicate")) as submit:
+            self.assertFalse(review(path,"pi@example",dialog))
+            submit.assert_called_once()
+            dialog.assert_called_once()
+            self.assertEqual(dialog.call_args.args[1],0x10)
+            self.assertIn("duplicate",dialog.call_args.args[0])
 
     def test_slot_changed(self):
         s=Mock()

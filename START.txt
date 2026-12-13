@@ -1,4 +1,4 @@
-ReCycle-PiSCSI    /    0.2.1 private alpha
+ReCycle-PiSCSI    /    0.2.2 private alpha
 ==========================================
 
 Extract the whole ZIP, then run Setup.exe. No administrator rights on Windows
@@ -34,20 +34,20 @@ Transfers
   Each live operation temporarily stops disk emulation. Do not use the disk,
   change the sample, disconnect or close the app until the operation ends.
   Use mono sounds up to 447,429 frames per sample. No stereo testing yet.
-  Confirm each Transmit in the RAM dialog. Use a fresh name and no template. Select
+  Transmit writes to RAM immediately. Use a fresh name and no template. Select
   Transmit As One Sample for a single sound, or clear it for mapped slices.
-  Review the names and note assignments. Only the separate Verified dialog
+  Wait for the result. Only the separate Verified dialog
   confirms the actual hardware write. No automatic disk save or rollback.
   A failure can leave partial items. Check RAM and disk ID 5 before retrying.
   If the disk does not return, stop using the sampler disk and check PiSCSI.
 
 Privacy and removal
   Session captures (.rcp) include audio. Logs, results and captures stay
-  under %LOCALAPPDATA%\ReCycle-PiSCSI\0.2.1-alpha\session. Do not share
+  under %LOCALAPPDATA%\ReCycle-PiSCSI\0.2.2-alpha\session. Do not share
   this folder. Delete unneeded captures after closing ReCycle.
   Protect %LOCALAPPDATA%\ReCycle-PiSCSI\keys\bridge_ed25519. It has no
   passphrase. A key holder can pause the disk, read audio and, when granted,
-  create RAM items without using the Windows confirmation dialog. Transfer
+  create RAM items independently of ReCycle. Transfer
   SSH uses the recycle user, default port and known_hosts, ignoring SSH config.
   "Uninstall PiSCSI bridge" removes only the managed recycle account, its
   authorized key, helpers and sudo rule. Keep the local key until removal

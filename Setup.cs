@@ -3,7 +3,7 @@ using System.IO;
 using System.Windows.Forms;
 using System.Diagnostics;
 using System.Reflection;
-[assembly: AssemblyVersion("0.2.1.0")]
+[assembly: AssemblyVersion("0.2.2.0")]
 class Installer {
     const string app="ReCycle-PiSCSI.exe";
     static void CopyTree(string source,string target) {
@@ -19,7 +19,7 @@ class Installer {
         bool test=args.Length==1&&args[0]=="--self-test";
         string source=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"payload");
         string target=test?Path.Combine(Path.GetTempPath(),"rc-test-"+Guid.NewGuid().ToString("N")):
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"ReCycle-PiSCSI\0.2.1-alpha");
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"ReCycle-PiSCSI\0.2.2-alpha");
         try {
             if(!File.Exists(Path.Combine(source,app)))throw new IOException("Extract the complete ZIP first.");
             if(Directory.Exists(target))throw new IOException("Already installed. Open "+target+" and run "+app+".");

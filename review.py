@@ -1,4 +1,4 @@
-"""Opt-in Transmit review. Windows prompts only after a complete local capture."""
+"""Submit a complete capture in Transmit mode and report the verified result."""
 import ctypes
 import json
 import os
@@ -7,7 +7,7 @@ import sys
 
 # Launched with -I. Resolve project imports beside this script only.
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from send import parse, describe, submit
+from send import parse, submit
 from pi_reader import name
 
 
@@ -30,16 +30,7 @@ def key_map(job):
 def review(path, host, dialog):
     try:
         job=parse(path.read_bytes())
-        info=describe(job)
         mapping=key_map(job)
-        names=list(info["samples"])
-        summary=", ".join(names[:6])+(" ..." if len(names)>6 else "")
-        text=(f"Create {info['program']} in S1000 RAM on {host}?\n\n"
-              f"{len(names)} samples, {info['groups']} keygroups\n{summary}{mapping}\n\n"
-              "Confirm the sampler is idle and backed up. Disk emulation will pause. "
-              "Existing names are refused. A failed transfer may leave partial items.")
-        if dialog(text,0x134)!=6:  # Yes/No, default No
-            return False
         result=submit(job,host)
         dialog(f"Verified {result['program']} in RAM.\n"
                f"MIDI program {result['program_number']} (zero-based), "
@@ -64,4 +55,6 @@ if __name__=="__main__":
             except OSError:
                 pass
         return prompt(message,flags)
+    if os.environ.get("RECYCLE_REVIEW")!="1" or os.environ.get("RECYCLE_CAPTURE")!="1":
+        sys.exit("Transmit is disabled")
     review(path,os.environ["RECYCLE_PI"],logged_prompt)

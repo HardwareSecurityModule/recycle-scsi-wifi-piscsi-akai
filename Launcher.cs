@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Reflection;
 [assembly: AssemblyTitle("ReCycle-PiSCSI")]
-[assembly: AssemblyVersion("0.2.1.0")]
+[assembly: AssemblyVersion("0.2.2.0")]
 
 class Bridge : Form {
     static readonly string root = AppDomain.CurrentDomain.BaseDirectory;
@@ -39,7 +39,7 @@ class Bridge : Form {
         Font=new Font("Segoe UI",10);
         BackColor=Color.FromArgb(244,247,249); ForeColor=ink;
         AutoScaleDimensions=new SizeF(96,96); AutoScaleMode=AutoScaleMode.Dpi;
-        ClientSize=new Size(588,552); FormBorderStyle=FormBorderStyle.FixedSingle;
+        ClientSize=new Size(588,602); FormBorderStyle=FormBorderStyle.FixedSingle;
         MaximizeBox=false; StartPosition=FormStartPosition.CenterScreen;
         Panel header=Add(new Panel {BackColor=ink},0,0,588,85,"");
         Label title=Caption(24,10,410,38,"ReCycle  /  PiSCSI");
@@ -47,7 +47,7 @@ class Bridge : Form {
         title.ForeColor=Color.White; title.BackColor=ink; header.Controls.Add(title);
         Label sub=Caption(26,49,535,25,"AKAI S1000     /     Target 6    ·    Disk 5    ·    Initiator 7    ·    LUN 0");
         sub.ForeColor=Color.LightCyan; sub.BackColor=ink; header.Controls.Add(sub);
-        Label tag=Caption(447,17,118,25,"0.2.1   ALPHA");
+        Label tag=Caption(447,17,118,25,"0.2.2   ALPHA");
         tag.TextAlign=ContentAlignment.MiddleCenter; tag.BackColor=accent; tag.ForeColor=Color.White; header.Controls.Add(tag);
         string[] saved=File.Exists(prefs)?File.ReadAllLines(prefs):new string[0];
         Caption(24,99,500,26,"ReCycle 2.0 executable");
@@ -62,7 +62,7 @@ class Bridge : Form {
         setup=ActionButton(442,201,120,"Set up Pi",async delegate {await Run("Install");});
         status=Caption(26,252,536,67,"Check Pi verifies SSH, the bridge and the disk configuration. It does not contact the sampler.");
         status.BackColor=Color.White; status.Padding=new Padding(10,0,10,0);
-        send=Add(new CheckBox(),26,330,540,28,"Enable Transmit to RAM (confirm each transfer)");
+        send=Add(new CheckBox(),26,330,540,28,"Enable Transmit to S1000 RAM");
         offline=Add(new CheckBox(),26,361,535,28,"Offline simulator (synthetic SINE only)");
         bool transmit=saved.Length<3 || saved[2]=="write";
         send.Checked=transmit;
@@ -73,12 +73,19 @@ class Bridge : Form {
         };
         send.CheckedChanged+=delegate {ResetStatus();};
         host.TextChanged+=delegate {ResetStatus();};
-        Caption(24,398,540,53,"Keep the Akai idle in normal MIDI mode. Transfers pause disk emulation.\nBack up RAM and disk first. Maximum 447,429 frames per sample.");
-        remove=ActionButton(26,471,198,"Uninstall PiSCSI bridge",async delegate {await Run("Remove");});
-        ActionButton(234,471,108,"Quick start",delegate {Process.Start(Path.Combine(Environment.SystemDirectory,"notepad.exe"),"\""+At("START.txt")+"\"");});
-        launch=ActionButton(354,471,208,"Launch ReCycle",async delegate {await Run("Launch");});
+        Label warning=Caption(26,398,536,106,
+            "When enabled, Transmit writes to RAM without asking again.\n"+
+            "Back up RAM and disk first. Keep the Akai idle in normal MIDI mode.\n"+
+            "Transfers pause disk emulation. A failure may leave partial items.\n"+
+            "Use new names and wait for Verified. Limit 447,429 frames per sample.");
+        warning.Padding=new Padding(10,0,6,0);
+        warning.BackColor=Color.FromArgb(255,241,213);
+        warning.ForeColor=Color.FromArgb(102,57,5);
+        remove=ActionButton(26,521,198,"Uninstall PiSCSI bridge",async delegate {await Run("Remove");});
+        ActionButton(234,521,108,"Quick start",delegate {Process.Start(Path.Combine(Environment.SystemDirectory,"notepad.exe"),"\""+At("START.txt")+"\"");});
+        launch=ActionButton(354,521,208,"Launch ReCycle",async delegate {await Run("Launch");});
         launch.BackColor=accent; launch.ForeColor=Color.White; launch.FlatAppearance.BorderSize=0;
-        Caption(24,516,538,25,"In ReCycle select AKAI S3000XL via SCSI, virtual bus, ID 6.").ForeColor=accent;
+        Caption(24,566,538,25,"In ReCycle select AKAI S3000XL via SCSI, virtual bus, ID 6.").ForeColor=accent;
         FormClosing+=delegate(object o,FormClosingEventArgs e){if(busy)e.Cancel=true;};
     }
     void ResetStatus() {status.Text=offline.Checked?"Offline mode uses no SSH or sampler.":"Ready to check the "+(send.Checked?"reader and RAM creator.":"reader.");}
@@ -149,7 +156,7 @@ class Bridge : Form {
                 Require(!String.Equals(Path.GetFullPath(source),p.FileName,StringComparison.OrdinalIgnoreCase),"Choose the original ReCycle installation.");
                 File.Copy(source,p.FileName,true);
                 Process.Start(p);
-                result="Launched ReCycle in "+(!live?"offline":write?"receive and confirmed transmit":"receive-only")+" mode.";
+                result="Launched ReCycle in "+(!live?"offline":write?"receive and transmit":"receive-only")+" mode.";
             }
         }catch(Exception e){result=e.Message;}
         finally{busy=false; UpdateMode();if(result.Length>0)status.Text=result;}

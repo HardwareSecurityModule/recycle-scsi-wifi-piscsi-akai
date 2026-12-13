@@ -23,7 +23,7 @@ try {
     if ($Send) {
         $env:RECYCLE_REVIEW='1'
         $env:RECYCLE_CAPTURE='1'
-        Write-Host 'Each completed transmit requires separate confirmation to create new RAM items.'
+        Write-Host 'Transmit writes to RAM without asking again. Back up RAM and disk, keep the Akai idle and wait for verification.'
     }
     if ($Capture) {
         $env:RECYCLE_CAPTURE='1'
