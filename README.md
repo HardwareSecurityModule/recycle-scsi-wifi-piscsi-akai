@@ -127,3 +127,7 @@ The RCDRUM hardware test verified four samples and four keygroups in RAM (zero-b
 ## RCLONG single-sample test
 
 The S1000 RAM verifier confirmed 447429 frames (894858 PCM bytes), one keygroup and MIDI program 2 (zero-based). The operator confirmed playback and successful Receive in ReCycle. The local trace did not capture a separate post-send Receive checksum. This test is below the first RCTEST1 mismatch at frame 589752.
+
+## Restricted bridge hardware test, 13 December 2026
+
+The packaged 0.2.0 read-only installer created the dedicated recycle account on Debian Trixie arm64. It belonged only to its own group. The bundled client passed Check Pi. The gateway rejected the write capability check and an unsupported operation. The restricted reader returned seven S1000 sample names. PiSCSI was active after the transfer with the original 650 MiB image on ID 5, LUN 0. No sampler write or audio download was attempted. The existing admin grants remain unchanged. The new Windows GUI, optional writer, revocation and removal still need end-to-end testing.

@@ -8,7 +8,7 @@ Check Pi, Receive and Transmit log in as recycle. OpenSSH uses a dedicated Ed255
 
 The Pi uses a root-owned home, login shell, authorized_keys and helper files. The authorized key includes restrict and a forced command. The login shell accepts fixed requests only. The sudoers policy allows the absolute helper paths with no arguments. Helpers consume validated JSON over standard input. No generic SCSI endpoint is exposed. Setup refuses an unrelated account, conflicting rule, changed managed files or a different public key.
 
-The reader can pause disk emulation and read RAM. Optional creation access can interrupt disk emulation and create samples and programs. A key holder can use these capabilities independently of ReCycle dialogs. Repeated requests can disrupt the sampler. Writes may leave partial data on failure. Keep backups and use a trusted network. This alpha has had a code review and offline tests only. It has no independent security audit.
+The reader can pause disk emulation and read RAM. Optional creation access can interrupt disk emulation and create samples and programs. A key holder can use these capabilities independently of ReCycle dialogs. Repeated requests can disrupt the sampler. Writes may leave partial data on failure. Keep backups and use a trusted network. This alpha has had a code review, offline tests and a read-only hardware test. It has no independent security audit.
 
 ## Moving from 0.1
 
