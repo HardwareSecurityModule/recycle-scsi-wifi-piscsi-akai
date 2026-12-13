@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Reflection;
 [assembly: AssemblyTitle("ReCycle-PiSCSI")]
-[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.2.0.0")]
 
 class Bridge : Form {
     static readonly string root = AppDomain.CurrentDomain.BaseDirectory;
@@ -47,7 +47,7 @@ class Bridge : Form {
         title.ForeColor=Color.White; title.BackColor=ink; header.Controls.Add(title);
         Label sub=Caption(26,49,535,25,"AKAI S1000     /     Target 6    ·    Disk 5    ·    Initiator 7    ·    LUN 0");
         sub.ForeColor=Color.LightCyan; sub.BackColor=ink; header.Controls.Add(sub);
-        Label tag=Caption(447,17,118,25,"0.1.0   ALPHA");
+        Label tag=Caption(447,17,118,25,"0.2.0   ALPHA");
         tag.TextAlign=ContentAlignment.MiddleCenter; tag.BackColor=accent; tag.ForeColor=Color.White; header.Controls.Add(tag);
         string[] saved=File.Exists(prefs)?File.ReadAllLines(prefs):new string[0];
         Caption(24,99,500,26,"ReCycle 2.0 executable");
@@ -56,7 +56,7 @@ class Bridge : Form {
             using(var d=new OpenFileDialog { Filter="ReCycle application|ReCycle.exe", CheckFileExists=true })
                 if(d.ShowDialog()==DialogResult.OK) exe.Text=d.FileName;
         });
-        Caption(24,174,430,26,"Pi SSH address");
+        Caption(24,174,430,26,"Pi setup address (admin@host)");
         host=Add(new TextBox(),26,207,280,29,saved.Length==2?saved[1]:"pi@piscsi.local");
         check=ActionButton(318,201,115,"Check Pi",async delegate {await Run("Check");});
         setup=ActionButton(442,201,120,"Set up Pi",async delegate {await Run("Install");});
@@ -119,8 +119,10 @@ class Bridge : Form {
             Require(!live||Valid(pi),"Enter the SSH address as user@hostname or user@IPv4.");
             if(op!="Check")Require(Process.GetProcessesByName("ReCycle").Length==0,"Save your work and close ReCycle first.");
             if(op=="Install"||op=="Remove") {
-                string msg=op=="Remove"?"Remove both matching Pi helpers and their sudo rules? SSH keys will stay in place.":
-                "Set up SSH and install the "+(write?"reader and RAM creator":"reader")+" with command-specific passwordless sudo? This account can pause disk emulation and read samples"+(write?" and create RAM items.":".");
+                string msg=op=="Remove"?"Uninstall PiSCSI bridge? This removes the managed recycle account, authorized key, helpers and sudo rule. The local key, old helpers and PiSCSI stay in place.":
+                "Use your admin login for setup only. Create or update the restricted recycle account with a dedicated SSH key.\n\nPasswordless sudo will allow it to pause disk emulation and read sampler RAM."+
+                (write?" It can also create new samples and programs.":" This removes its RAM creation permission.")+
+                "\n\nThe private key is saved locally without a passphrase. Existing administrator permissions are unchanged.";
                 if(MessageBox.Show(msg,Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             }
             busy=true; UpdateMode();
@@ -132,7 +134,7 @@ class Bridge : Form {
             if(live) {
                 status.Text=(op=="Check"||op=="Launch")?"Checking the Pi...":"Follow the setup window. Keep this launcher open.";
                 result=await Task.Run(()=>Configure(op=="Launch"?"Check":op,pi,write));
-                if(op=="Remove")result="Matching helpers removed. SSH keys are unchanged.";
+                if(op=="Remove")result="Managed bridge removed. Local key retained. Legacy helpers are unchanged.";
                 if(op=="Install")result="Setup complete. Use Check Pi to confirm readiness.";
             }
             if(op=="Launch"){

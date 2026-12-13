@@ -1,8 +1,8 @@
-ReCycle-PiSCSI    /    0.1.0 private alpha
+ReCycle-PiSCSI    /    0.2.0 private alpha
 ==========================================
 
 Extract the whole ZIP, then run Setup.exe. No administrator rights on Windows
-are required. Open ReCycle-PiSCSI Alpha from Start. Use your own installed
+are required. Open ReCycle-PiSCSI Alpha 0.2 from Start. Use your own installed
 ReCycle 2.0 for Windows. This build is unsigned and for private testing only.
 
 Compatibility
@@ -16,15 +16,14 @@ Compatibility
 Getting started
   1. Close ReCycle. Browse to your original ReCycle.exe. Offline simulator
      lets you try Receive with a synthetic SINE and no Pi.
-  2. For live use, enter user@host. Existing installations should try
-     Check Pi first. If it succeeds, skip setup. This checks the service,
-     disk and helper access. It does not probe the Akai.
-  3. New Pi? Choose Set up Pi. Confirm the SSH fingerprint with your Pi,
-     then follow the terminal prompts. The launcher stores no passwords.
-     Use an SSH agent for passphrase-protected keys. Setup grants narrowly
-     scoped passwordless sudo for the reader. Select Enable Transmit before
-     setup only if you also want to grant RAM creation. Unknown versions
-     or permissions can block setup. Do not force an overwrite.
+  2. Enter your Pi administrator address as user@host. Choose Set up Pi.
+     Verify the SSH fingerprint with the Pi before accepting a new key.
+     Setup requires SSH and sudo on the admin account. This build creates a
+     separate recycle user and a dedicated key. Existing helpers stay intact.
+  3. Leave Enable Transmit off for read-only setup. To add or revoke RAM
+     creation access, change the box and run Set up Pi again. Changing it
+     without setup only affects this launch. Check Pi tests restricted login,
+     service and disk access without contacting the Akai.
   4. Launch ReCycle. In Sampler Settings add AKAI S3000XL via SCSI.
      Select ReCycle trace [PiSCSI virtual], ID 6. Verify is simulated.
      Receive reads the real catalog. A separate copy of ReCycle.exe runs
@@ -44,11 +43,15 @@ Transfers
 
 Privacy and removal
   Session captures (.rcp) include audio. Logs, results and captures stay
-  under %LOCALAPPDATA%\ReCycle-PiSCSI\0.1.0-alpha\session. Do not share
+  under %LOCALAPPDATA%\ReCycle-PiSCSI\0.2.0-alpha\session. Do not share
   this folder. Delete unneeded captures after closing ReCycle.
-  "Uninstall PiSCSI bridge" checks both Pi files and sudo rules against this build
-  before deleting them, including matching pre-existing installations.
-  It leaves SSH keys intact. Only use it if no other client needs them.
+  Protect %LOCALAPPDATA%\ReCycle-PiSCSI\keys\bridge_ed25519. It has no
+  passphrase. A key holder can pause the disk, read audio and, when granted,
+  create RAM items without using the Windows confirmation dialog. Transfer
+  SSH uses the recycle user, default port and known_hosts, ignoring SSH config.
+  "Uninstall PiSCSI bridge" removes only the managed recycle account, its
+  authorized key, helpers and sudo rule. Keep the local key until removal
+  is complete. Legacy admin grants need separate review after migration.
   To uninstall Windows files, close both apps, keep any wanted captures,
-  then delete the version folder and the ReCycle-PiSCSI Alpha shortcut
+  then delete the version folder and the ReCycle-PiSCSI Alpha 0.2 shortcut
   in shell:programs. The original ReCycle installation is untouched.

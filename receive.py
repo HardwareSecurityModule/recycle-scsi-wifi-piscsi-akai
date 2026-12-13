@@ -6,6 +6,8 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from transport import transfer_command
 
 CHARS = "0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ#+-."
 MAX_SAMPLES = 16383
@@ -33,11 +35,8 @@ def fetch(key):
         if encode_name(name) != encoded:
             raise ValueError("Invalid sample name")
         request.update(action="get", name=name)
-    ssh = Path(os.environ["SystemRoot"]) / "System32/OpenSSH/ssh.exe"
     result = subprocess.run(
-        [str(ssh), "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
-         "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=10",
-         "-o", "ServerAliveCountMax=3", host, "sudo -n /usr/local/sbin/recycle-reader"],
+        transfer_command(host,"read"),
         input=json.dumps(request).encode("ascii"), capture_output=True,
         creationflags=subprocess.CREATE_NO_WINDOW, timeout=150)
     if result.returncode:

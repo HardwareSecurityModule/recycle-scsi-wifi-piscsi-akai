@@ -226,7 +226,17 @@ class Sampler:
 
 
 def transaction(request, bus):
+    if not isinstance(request,dict):
+        raise ValueError("Expected a request object")
     action = request.get("action")
+    if set(request) != ({"action","kind","channel","name"} if action=="get" else {"action","kind","channel"}):
+        raise ValueError("Unexpected request fields")
+    if type(request["channel"]) is not int:
+        raise ValueError("Invalid channel")
+    if action=="get":
+        key=request["name"]
+        if not isinstance(key,str) or not 1<=len(key)<=12 or not key.strip() or any(c not in CHARS for c in key):
+            raise ValueError("Invalid sample name")
     if (action not in ("check", "list", "get") or request.get("kind") != "sample"
             or request.get("channel") != 0 or
             (action == "get" and not isinstance(request.get("name"),str))):
@@ -262,7 +272,10 @@ def main():
     import fcntl
 
     os.environ["PATH"] = "/usr/local/bin:/usr/bin:/bin:/usr/sbin"
-    request = json.loads(sys.stdin.buffer.read(2048))
+    raw = sys.stdin.buffer.read(2049)
+    if len(raw)>2048:
+        raise ValueError("Oversized request")
+    request = json.loads(raw)
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
     with open("/run/akaisds-s1000.lock", "a") as lock, tempfile.TemporaryDirectory() as folder:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

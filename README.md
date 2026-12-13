@@ -2,12 +2,12 @@
 
 32-bit ASPI adapter for ReCycle 2.0 on Windows. The isolated copy uses the S3000XL profile at ID 6. In live mode it reads sample names and audio from a physical S1000 through SSH and PiSCSI. In offline mode it simulates SINE.
 
-## Private Windows alpha 0.1.0
+## Private Windows alpha 0.2.0
 
 For a packaged install see [START.txt](START.txt). Extract the complete ZIP and run Setup.exe.
 The C# Windows Forms launcher installs per user. It copies the user's ReCycle.exe into its session
 directory at launch. The system ASPI driver and original executable are unchanged. The package
-includes its own Python runtime. Use Check Pi before changing any existing helper installation.
+includes its own Python runtime. Run Set up Pi once to provision the restricted account. See [Security and migration](SECURITY.md).
 
 Receive is the default. Enabling Transmit requires explicit confirmation for each new RAM job.
 Each mono sample is limited to 447,429 frames pending further testing. The alpha uses single-request
@@ -38,8 +38,8 @@ For the alpha, keep the fixed IDs documented in START.txt.
 ## Developer workflow for live receive
 
 1. The tested setup uses S1000 ID 6, LUN 0, SysEx channel 0, Pi initiator ID 7 and one ordinary 512-byte sector PiSCSI disk on ID 5. Use an initiator-capable adapter. Record the original image and capacity with scsictl -i 5 -c show. Use normal MIDI mode and keep the sampler idle during every request. Close other MIDI applications.
-2. On the Pi, use the existing PiSCSI service with scsictl and SCSI2Pi 6.3 s2pexec in /usr/local/bin. The Windows PC needs an SSH key and verified host key, Windows OpenSSH, uv and Python 3.12. Set up the separate reader once using the installer below. It installs a root-owned script and a sudoers rule limited to invoking that script without arguments. Any holder of the SSH account can interrupt emulation and read samples. The existing AKAISDS helper and its permissions are independent.
-3. Close ReCycle before building or launching the isolated copy. In this project directory, run these PowerShell commands with the address of your Pi. Skip the first command if the reader is already installed.
+2. On the Pi, use the existing PiSCSI service with scsictl and SCSI2Pi 6.3 s2pexec in /usr/local/bin. The developer workflow needs Windows OpenSSH, uv and Python 3.12. Set up the dedicated account with the installer below. Running the reader installer revokes managed write permission. Any holder of the bridge key can interrupt emulation and read samples. The existing AKAISDS helper and its permissions are independent.
+3. Close ReCycle before building or launching the isolated copy. In this project directory, run these PowerShell commands with the address of your Pi. Skip the first command only if the 0.2 bridge is already provisioned.
 
 ~~~powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-reader.ps1 -Pi pi@piscsi.local
@@ -53,7 +53,7 @@ Omit -Pi from run.ps1 for offline mode. The original executable and system direc
 
 ## Transmit to S1000 RAM
 
-The default live launch above remains read-only. The optional writer requires the matching reader already installed. Install the writer once with the first command below, then launch with the second. The separate sudoers rule lets this account use the RAM creator without entering a Pi password for each transfer. The desktop dialog is a workflow confirmation, not an access control on the SSH account.
+The default live launch above remains read-only. The writer installer provisions both helpers and grants the recycle account permission to run the RAM creator. Use it once, then launch with the second command. The desktop dialog is a workflow confirmation, not an access control on the SSH account.
 
 ~~~powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-create.ps1 -Pi pi@piscsi.local

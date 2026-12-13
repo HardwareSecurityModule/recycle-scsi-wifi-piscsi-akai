@@ -11,7 +11,7 @@ import tempfile
 
 if __name__ == "__main__":
     from types import SimpleNamespace
-    io = SimpleNamespace(**runpy.run_path("/usr/local/sbin/recycle-reader"))
+    io = SimpleNamespace(**runpy.run_path("/usr/local/lib/recycle-bridge/read"))
 else:
     import pi_reader as io
 
@@ -22,6 +22,11 @@ def require(condition, message):
 
 
 def decode_job(job):
+    require(isinstance(job,dict) and set(job)=={"action","program","samples","groups"},
+            "Unexpected request fields")
+    require(isinstance(job["samples"],list) and 1<=len(job["samples"])<=99
+            and isinstance(job["groups"],list) and 1<=len(job["groups"])<=99,
+            "Invalid samples or keygroups")
     require(job["action"] == "create", "Only new RAM items supported")
     program = bytes.fromhex(job["program"])
     groups = [bytes.fromhex(k) for k in job["groups"]]
@@ -30,6 +35,7 @@ def decode_job(job):
     require(io.name(program[3:15]) and program[15]<128, "Invalid program name or number")
     samples = {}
     for entry in job["samples"]:
+        require(isinstance(entry,dict) and set(entry)=={"header","pcm"}, "Unexpected sample fields")
         h = bytes.fromhex(entry["header"])
         pcm = base64.b64decode(entry["pcm"],validate=True)
         require(len(h)==150 and h[0]==3 and len(pcm)==io.frames(h)*2, "Bad sample length")
@@ -126,7 +132,9 @@ def upload(s,entries):
 def main():
     import fcntl
     os.environ["PATH"]="/usr/local/bin:/usr/bin:/bin:/usr/sbin"
-    entries=decode_job(json.loads(sys.stdin.buffer.read(48000000)))
+    raw=sys.stdin.buffer.read(48000000)
+    require(len(raw)<48000000,"Oversized request")
+    entries=decode_job(json.loads(raw))
     signal.signal(signal.SIGHUP,signal.SIG_IGN)
     with open("/run/akaisds-s1000.lock","a") as lock,tempfile.TemporaryDirectory() as folder:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)

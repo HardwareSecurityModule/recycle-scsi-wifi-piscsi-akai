@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from transport import transfer_command
 
 from pi_create import decode_job, require
 from pi_reader import name
@@ -67,12 +68,10 @@ def parse(data):
 
 def submit(job,host):
     require(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*@[A-Za-z0-9][A-Za-z0-9_.-]*",host),"Invalid host")
-    ssh=Path(os.environ["SystemRoot"])/"System32/OpenSSH/ssh.exe"
+    decode_job(job)
     raw=json.dumps(job).encode("ascii")
     require(len(raw)<48000000,"Too much audio")
-    result=subprocess.run([str(ssh),"-T","-o","BatchMode=yes","-o","StrictHostKeyChecking=yes",
-                           "-o","ConnectTimeout=5","-o","ServerAliveInterval=10","-o","ServerAliveCountMax=3",
-                           host,"sudo -n /usr/local/sbin/recycle-create"],
+    result=subprocess.run(transfer_command(host,"create"),
                           input=raw,capture_output=True,timeout=600,creationflags=subprocess.CREATE_NO_WINDOW)
     if result.returncode:
         raise RuntimeError(result.stderr.decode(errors="replace")[:400] or "Connection lost; inspect RAM")

@@ -14,7 +14,7 @@ windows=Path(os.environ["SystemRoot"])
 ps=windows/"System32/WindowsPowerShell/v1.0/powershell.exe"
 csc=windows/"Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 zig=root/".tools/ziglang/zig.exe"
-version="ReCycle-PiSCSI-0.1.0-alpha-win64"
+version="ReCycle-PiSCSI-0.2.0-alpha-win64"
 
 def run(*args,cwd=root):
     subprocess.run(args,cwd=cwd,check=True,timeout=180)
@@ -46,14 +46,14 @@ def build(work):
         shutil.copyfile(root/f,work/f)
     run(ps,"-NoProfile","-ExecutionPolicy","Bypass","-File",work/"build.ps1","-Compiler",zig,cwd=work)
     shutil.copyfile(work/"build/wnaspi32.dll",session/"wnaspi32.dll")
-    for f in ("receive.py","send.py","review.py","pi_reader.py","pi_create.py","install-reader.ps1",
-              "install-create.ps1","bridge.ps1","START.txt"):
+    for f in ("receive.py","send.py","review.py","pi_reader.py","pi_create.py","transport.py",
+              "admin.py","gateway.py","provision.py","bridge.ps1","SECURITY.md","START.txt"):
         shutil.copyfile(root/f,payload/f)
     for target,source in ((payload/"ReCycle-PiSCSI.exe","Launcher.cs"),(package/"Setup.exe","Setup.cs")):
         run(csc,"/nologo","/optimize+","/platform:x64","/target:winexe","/codepage:65001","/out:"+str(target),root/source)
     runtime(payload/"runtime")
     run(payload/"runtime/python.exe","-I","-B","-c",
-        "import sys;sys.path.insert(0,'.');import review,receive,send,hashlib,ctypes;"
+        "import sys;sys.path.insert(0,'.');import review,receive,send,hashlib,ctypes,admin;"
         "assert hashlib.sha256(b'').hexdigest().startswith('e3b0');assert ctypes.windll.user32",cwd=payload)
     run(ps,"-NoProfile","-Command",
         "$ErrorActionPreference='Stop';Get-ChildItem *.ps1 | ForEach-Object { [void][scriptblock]::Create((Get-Content $_.FullName -Raw)) }",cwd=payload)
@@ -76,7 +76,7 @@ def build(work):
 if __name__=="__main__":
     if sys.version_info[:2]!=(3,12) or sys.maxsize<2**32 or not zig.exists():
         sys.exit("Use Windows x64 Python 3.12 and set up Zig 0.13 in .tools first.")
-    run(sys.executable,"-B","-m","unittest","test_reader","test_send")
+    run(sys.executable,"-B","-m","unittest","test_reader","test_send","test_security")
     dist.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dist) as d:
         build(Path(d))
