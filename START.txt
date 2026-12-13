@@ -1,4 +1,4 @@
-ReCycle-PiSCSI    /    0.2.0 private alpha
+ReCycle-PiSCSI    /    0.2.1 private alpha
 ==========================================
 
 Extract the whole ZIP, then run Setup.exe. No administrator rights on Windows
@@ -20,9 +20,9 @@ Getting started
      Verify the SSH fingerprint with the Pi before accepting a new key.
      Setup requires SSH and sudo on the admin account. This build creates a
      separate recycle user and a dedicated key. Existing helpers stay intact.
-  3. Leave Enable Transmit off for read-only setup. To add or revoke RAM
+  3. Transmit is on by default. Clear it for read-only setup. To add or revoke RAM
      creation access, change the box and run Set up Pi again. Changing it
-     without setup only affects this launch. Check Pi tests restricted login,
+     without setup only affects the saved launcher preference. Check Pi tests restricted login,
      service and disk access without contacting the Akai.
   4. Launch ReCycle. In Sampler Settings add AKAI S3000XL via SCSI.
      Select ReCycle trace [PiSCSI virtual], ID 6. Verify is simulated.
@@ -34,7 +34,7 @@ Transfers
   Each live operation temporarily stops disk emulation. Do not use the disk,
   change the sample, disconnect or close the app until the operation ends.
   Use mono sounds up to 447,429 frames per sample. No stereo testing yet.
-  Enable Transmit before Launch. Use a fresh name and no template. Select
+  Confirm each Transmit in the RAM dialog. Use a fresh name and no template. Select
   Transmit As One Sample for a single sound, or clear it for mapped slices.
   Review the names and note assignments. Only the separate Verified dialog
   confirms the actual hardware write. No automatic disk save or rollback.
@@ -43,7 +43,7 @@ Transfers
 
 Privacy and removal
   Session captures (.rcp) include audio. Logs, results and captures stay
-  under %LOCALAPPDATA%\ReCycle-PiSCSI\0.2.0-alpha\session. Do not share
+  under %LOCALAPPDATA%\ReCycle-PiSCSI\0.2.1-alpha\session. Do not share
   this folder. Delete unneeded captures after closing ReCycle.
   Protect %LOCALAPPDATA%\ReCycle-PiSCSI\keys\bridge_ed25519. It has no
   passphrase. A key holder can pause the disk, read audio and, when granted,

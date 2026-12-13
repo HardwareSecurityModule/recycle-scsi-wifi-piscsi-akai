@@ -14,7 +14,7 @@ windows=Path(os.environ["SystemRoot"])
 ps=windows/"System32/WindowsPowerShell/v1.0/powershell.exe"
 csc=windows/"Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 zig=root/".tools/ziglang/zig.exe"
-version="ReCycle-PiSCSI-0.2.0-alpha-win64"
+version="ReCycle-PiSCSI-0.2.1-alpha-win64"
 
 def run(*args,cwd=root):
     subprocess.run(args,cwd=cwd,check=True,timeout=180)

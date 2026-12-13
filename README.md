@@ -2,14 +2,14 @@
 
 32-bit ASPI adapter for ReCycle 2.0 on Windows. The isolated copy uses the S3000XL profile at ID 6. In live mode it reads sample names and audio from a physical S1000 through SSH and PiSCSI. In offline mode it simulates SINE.
 
-## Private Windows alpha 0.2.0
+## Private Windows alpha 0.2.1
 
 For a packaged install see [START.txt](START.txt). Extract the complete ZIP and run Setup.exe.
 The C# Windows Forms launcher installs per user. It copies the user's ReCycle.exe into its session
 directory at launch. The system ASPI driver and original executable are unchanged. The package
 includes its own Python runtime. Run Set up Pi once to provision the restricted account. See [Security and migration](SECURITY.md).
 
-Receive is the default. Enabling Transmit requires explicit confirmation for each new RAM job.
+The Windows launcher defaults to Receive and Transmit. Each RAM job still requires confirmation. Checking the Pi or launching saves the selected mode. Use Set up Pi to change the actual account permissions.
 Each mono sample is limited to 447,429 frames pending further testing. The alpha uses single-request
 reads. The experimental range reader is only exercised by tests. The historical one-time recovery
 mechanism mentioned below is absent from the alpha. Never use a duplicate name.

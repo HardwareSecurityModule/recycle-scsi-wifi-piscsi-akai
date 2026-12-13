@@ -13,8 +13,8 @@ The reader can pause disk emulation and read RAM. Optional creation access can i
 ## Moving from 0.1
 
 1. Keep the old installation available and close ReCycle. Install 0.2 alongside it.
-2. Use Set up Pi with Transmit off. Verify Check Pi, then test Receive while the sampler is idle. Only enable Transmit and repeat setup when you want to grant creation access.
-3. To revoke write access, clear Enable Transmit and repeat Set up Pi. Clearing the box alone affects the current launcher session.
+2. Transmit is enabled by default in 0.2.1. For a staged migration, clear it before using Set up Pi. Verify Check Pi, then test Receive while the sampler is idle. Only enable Transmit and repeat setup when you want to grant creation access.
+3. To revoke write access, clear Enable Transmit and repeat Set up Pi. Clearing the box alone affects the launcher preference.
 4. After successful migration, review legacy grants separately. The new installer intentionally leaves the old recycle-reader, recycle-create and akaisds-s1000 rules under the old administrator untouched. Do not remove shared permissions until their dependants are known.
 5. To revoke both managed capabilities use Uninstall PiSCSI bridge with the original key available and no active sessions. This checks the installation fingerprint and removes the dedicated account, rule and managed files. It does not remove PiSCSI, the disk, the local private key or the old administrator grants. If the key is lost or compromised ask the Pi administrator to disable that account and review all authorized systems immediately.
 

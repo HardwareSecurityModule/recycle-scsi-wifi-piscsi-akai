@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Reflection;
 [assembly: AssemblyTitle("ReCycle-PiSCSI")]
-[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyVersion("0.2.1.0")]
 
 class Bridge : Form {
     static readonly string root = AppDomain.CurrentDomain.BaseDirectory;
@@ -47,24 +47,30 @@ class Bridge : Form {
         title.ForeColor=Color.White; title.BackColor=ink; header.Controls.Add(title);
         Label sub=Caption(26,49,535,25,"AKAI S1000     /     Target 6    ·    Disk 5    ·    Initiator 7    ·    LUN 0");
         sub.ForeColor=Color.LightCyan; sub.BackColor=ink; header.Controls.Add(sub);
-        Label tag=Caption(447,17,118,25,"0.2.0   ALPHA");
+        Label tag=Caption(447,17,118,25,"0.2.1   ALPHA");
         tag.TextAlign=ContentAlignment.MiddleCenter; tag.BackColor=accent; tag.ForeColor=Color.White; header.Controls.Add(tag);
         string[] saved=File.Exists(prefs)?File.ReadAllLines(prefs):new string[0];
         Caption(24,99,500,26,"ReCycle 2.0 executable");
-        exe=Add(new TextBox(),26,132,418,29,saved.Length==2?saved[0]:@"C:\ReCycle\ReCycle.exe");
+        exe=Add(new TextBox(),26,132,418,29,saved.Length>=2?saved[0]:@"C:\ReCycle\ReCycle.exe");
         ActionButton(454,126,108,"Browse...",delegate {
             using(var d=new OpenFileDialog { Filter="ReCycle application|ReCycle.exe", CheckFileExists=true })
                 if(d.ShowDialog()==DialogResult.OK) exe.Text=d.FileName;
         });
         Caption(24,174,430,26,"Pi setup address (admin@host)");
-        host=Add(new TextBox(),26,207,280,29,saved.Length==2?saved[1]:"pi@piscsi.local");
+        host=Add(new TextBox(),26,207,280,29,saved.Length>=2?saved[1]:"pi@piscsi.local");
         check=ActionButton(318,201,115,"Check Pi",async delegate {await Run("Check");});
         setup=ActionButton(442,201,120,"Set up Pi",async delegate {await Run("Install");});
         status=Caption(26,252,536,67,"Check Pi verifies SSH, the bridge and the disk configuration. It does not contact the sampler.");
         status.BackColor=Color.White; status.Padding=new Padding(10,0,10,0);
         send=Add(new CheckBox(),26,330,540,28,"Enable Transmit to RAM (confirm each transfer)");
         offline=Add(new CheckBox(),26,361,535,28,"Offline simulator (synthetic SINE only)");
-        offline.CheckedChanged+=delegate {send.Checked=false; UpdateMode();};
+        bool transmit=saved.Length<3 || saved[2]=="write";
+        send.Checked=transmit;
+        offline.CheckedChanged+=delegate {
+            if(offline.Checked) transmit=send.Checked;
+            send.Checked=!offline.Checked && transmit;
+            UpdateMode();
+        };
         send.CheckedChanged+=delegate {ResetStatus();};
         host.TextChanged+=delegate {ResetStatus();};
         Caption(24,398,540,53,"Keep the Akai idle in normal MIDI mode. Transfers pause disk emulation.\nBack up RAM and disk first. Maximum 447,429 frames per sample.");
@@ -126,7 +132,7 @@ class Bridge : Form {
                 if(MessageBox.Show(msg,Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             }
             busy=true; UpdateMode();
-            if(live)File.WriteAllLines(prefs,new[]{source,pi});
+            if(live)File.WriteAllLines(prefs,new[]{source,pi,write?"write":"read"});
             if(op=="Launch"){
                 Require(File.Exists(source)&&String.Equals(Path.GetFileName(source),"ReCycle.exe",StringComparison.OrdinalIgnoreCase),"Browse to your installed ReCycle.exe.");
                 Require(root.Length<165 && File.Exists(At(@"session\wnaspi32.dll")),"Install the complete package in a shorter path.");
@@ -155,15 +161,23 @@ class Bridge : Form {
             if(!Valid("pi@localhost")||Valid("-o@test")||Valid("pi@host & x")||Valid("pi@x\n"))return 1;
             if(Session(null,true).EnvironmentVariables.ContainsKey("RECYCLE_PI")||Session("pi@test",false).EnvironmentVariables.ContainsKey("RECYCLE_CAPTURE")||Session("pi@test",true).EnvironmentVariables["RECYCLE_REVIEW"]!="1")return 2;
             using(var f=new Bridge()){
-                if(f.send.Checked||f.offline.Checked)return 3;
+                if(!f.send.Checked||f.offline.Checked)return 3;
                 f.send.Checked=true; f.offline.Checked=true;
                 if(f.send.Checked||f.send.Enabled||f.setup.Enabled)return 4;
-                f.offline.Checked=false; f.Opacity=0; f.Show(); Application.DoEvents();
+                f.offline.Checked=false; if(!f.send.Checked)return 5;
+                f.send.Checked=false; f.offline.Checked=true; f.offline.Checked=false; if(f.send.Checked)return 6;
+                f.send.Checked=true; f.Opacity=0; f.Show(); Application.DoEvents();
                 using(var b=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(b,new Rectangle(0,0,f.Width,f.Height)); b.Save(At("preview.png"));}
             }
             return 0;
         }
-        try { Application.Run(new Bridge());return 0; }
+        try {
+            var form=new Bridge();
+            if(args.Length==1&&args[0]=="--launch")
+                form.Shown+=async delegate { await form.Run("Launch"); };
+            Application.Run(form);
+            return 0;
+        }
         catch(Exception e){MessageBox.Show(e.Message,"ReCycle-PiSCSI");return 1;}
     }
 }
