@@ -14,7 +14,7 @@ windows=Path(os.environ["SystemRoot"])
 ps=windows/"System32/WindowsPowerShell/v1.0/powershell.exe"
 csc=windows/"Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 zig=root/".tools/ziglang/zig.exe"
-version="ReCycle-PiSCSI-0.2.4-alpha-win64"
+version="ReCycle-PiSCSI-0.3.0-alpha-win64"
 
 def run(*args,cwd=root):
     subprocess.run(args,cwd=cwd,check=True,timeout=180)
@@ -51,7 +51,7 @@ def build(work):
         shutil.copyfile(root/f,payload/f)
     for target,source in ((payload/"ReCycle-PiSCSI.exe","Launcher.cs"),(package/"Setup.exe","Setup.cs")):
         run(csc,"/nologo","/optimize+","/platform:x64","/target:winexe","/codepage:65001","/out:"+str(target),root/source)
-    for doc in ("LICENSE","NOTICE"):
+    for doc in ("LICENSE","NOTICE","TESTING.md"):
         shutil.copyfile(root/doc,payload/doc)
     (payload/"licenses").mkdir()
     for license_name in ("ZLIB.txt","LIBFFI.txt","MINGW.txt","ZIG.txt"):
@@ -64,7 +64,7 @@ def build(work):
         "$ErrorActionPreference='Stop';Get-ChildItem *.ps1 | ForEach-Object { [void][scriptblock]::Create((Get-Content $_.FullName -Raw)) }",cwd=payload)
     run(package/"Setup.exe","--self-test",cwd=package)
     shutil.copyfile(root/"START.txt",package/"START.txt")
-    for doc in ("LICENSE","NOTICE"):
+    for doc in ("LICENSE","NOTICE","TESTING.md"):
         shutil.copyfile(root/doc,package/doc)
     archive=work/(version+".zip")
     with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED) as z:
@@ -83,7 +83,7 @@ def build(work):
 if __name__=="__main__":
     if sys.version_info[:2]!=(3,12) or sys.maxsize<2**32 or not zig.exists():
         sys.exit("Use Windows x64 Python 3.12 and set up Zig 0.13 in .tools first.")
-    run(sys.executable,"-B","-m","unittest","test_reader","test_send","test_security","test_recovery")
+    run(sys.executable,"-B","-m","unittest","test_reader","test_send","test_security","test_recovery","test_models")
     dist.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dist) as d:
         build(Path(d))

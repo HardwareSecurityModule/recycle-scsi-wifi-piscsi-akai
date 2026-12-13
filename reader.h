@@ -119,7 +119,7 @@ static BOOL select_sample(int index) {
         memcpy(sample_header,capture,XL_SIZE);
         sample_bytes=bytes-XL_SIZE;
         audio=capture+XL_SIZE;
-        trace("Live S1000 index=%d frames=%lu PCM=%lu bytes",index,frames,sample_bytes);
+        trace("Live sampler index=%d frames=%lu PCM=%lu bytes",index,frames,sample_bytes);
     } else {
         BYTE h[XL_SIZE]={3,1,60};
         memcpy(h+3,sine_name,12);

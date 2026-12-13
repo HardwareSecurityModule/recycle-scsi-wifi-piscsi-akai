@@ -91,7 +91,7 @@ def check_status(host):
     require(result.returncode==0,"Pi busy or unavailable. Check the connection and disk ID 5.")
     status=json.loads(result.stdout)
     require(status.get("ready") is True and status.get("protocol")==4,
-            "Use Set up Pi to update the helpers to 0.2.4.")
+            "Use Set up Pi to update the bridge helpers.")
     return status
 
 
@@ -130,6 +130,7 @@ def submit(job,host,*,folder=None,operation=None):
     marker=folder/"pending.json"
     require(not marker.exists(),"Earlier send unresolved. Use Check Pi before sending.")
     status=check_status(host)
+    require(status.get("model","S1000")=="S1000","RAM creation requires the S1000 profile")
     job=dict(job,operation=operation or secrets.token_hex(16),
              previous=status["last"].get("operation",""),disk=status["disk"])
     activity.begin(job)

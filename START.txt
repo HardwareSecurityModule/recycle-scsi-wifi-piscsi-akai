@@ -1,11 +1,15 @@
-ReCycle-PiSCSI    /    0.2.4 alpha
+ReCycle-PiSCSI    /    0.3.0 alpha
 ==========================================
 
 Extract the whole ZIP, then run Setup.exe. No administrator rights on Windows
-are required. Open ReCycle-PiSCSI Alpha 0.2 from Start. Use your own installed
+are required. Open ReCycle-PiSCSI Alpha 0.3 from Start. Use your own installed
 ReCycle 2.0 for Windows. This build is unsigned and experimental.
 
-Compatibility
+S2000 or S3000XL? Read TESTING.md first. Select the physical model BEFORE
+Set up Pi. Receive only, maximum 8,192 mono frames. Use the same IDs below.
+Setup replaces the Pi bridge profile. Original S3000 excluded.
+
+S1000 compatibility
   Windows x64, .NET Framework 4.8, Windows OpenSSH Client.
   Pi running Debian Trixie arm64, Python 3, PiSCSI with scsictl, and SCSI2Pi
   6.3 s2pexec already installed at /usr/local/bin/s2pexec.
@@ -13,7 +17,7 @@ Compatibility
   Exactly one PiSCSI hard disk at ID 5, LUN 0 with 512-byte sectors.
   Do not use other configurations. Back up your disk and sampler RAM.
 
-Getting started
+Getting started with S1000
   1. Close ReCycle. Browse to your original ReCycle.exe. Offline simulator
      lets you try Receive with a synthetic SINE and no Pi.
   2. Enter your Pi administrator address as user@host. Choose Set up Pi.
@@ -46,7 +50,7 @@ Transfers
   acknowledging the warning. See SECURITY.md for disk and setup recovery.
 
 Transfer options
-  Run Set up Pi once when upgrading older helpers to 0.2.4. All options
+  Run Set up Pi once when upgrading older helpers to 0.3.0. All options
   below start off and are remembered. Set them before starting a transfer.
   Verify audio after transfer reads each sample back and compares PCM,
   playback range and sample rate. Program and keygroup checks always run.
@@ -60,7 +64,7 @@ Transfer options
 
 Privacy and removal
   Session captures (.rcp) include audio. Logs, results and captures stay
-  under %LOCALAPPDATA%\ReCycle-PiSCSI\0.2.4-alpha\session. Do not share
+  under %LOCALAPPDATA%\ReCycle-PiSCSI\0.3.0-alpha\session. Do not share
   this folder. Delete unneeded captures after closing ReCycle.
   Protect %LOCALAPPDATA%\ReCycle-PiSCSI\keys. Each key has no
   passphrase. A key holder can pause the disk, read audio and, when granted,
@@ -70,5 +74,5 @@ Privacy and removal
   authorized key, helpers and sudo rule. Keep the local key until removal
   is complete. Legacy admin grants need separate review after migration.
   To uninstall Windows files, close both apps, keep any wanted captures,
-  then delete the version folder and the ReCycle-PiSCSI Alpha 0.2 shortcut
+  then delete the version folder and the ReCycle-PiSCSI Alpha 0.3 shortcut
   in shell:programs. The original ReCycle installation is untouched.

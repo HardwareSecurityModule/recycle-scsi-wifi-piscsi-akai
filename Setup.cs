@@ -3,7 +3,7 @@ using System.IO;
 using System.Windows.Forms;
 using System.Diagnostics;
 using System.Reflection;
-[assembly: AssemblyVersion("0.2.4.0")]
+[assembly: AssemblyVersion("0.3.0.0")]
 class Installer {
     const string app="ReCycle-PiSCSI.exe";
     static void CopyTree(string source,string target) {
@@ -19,7 +19,7 @@ class Installer {
         bool test=args.Length==1&&args[0]=="--self-test";
         string source=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"payload");
         string target=test?Path.Combine(Path.GetTempPath(),"rc-test-"+Guid.NewGuid().ToString("N")):
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"ReCycle-PiSCSI\0.2.4-alpha");
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"ReCycle-PiSCSI\0.3.0-alpha");
         try {
             if(!File.Exists(Path.Combine(source,app)))throw new IOException("Extract the complete ZIP first.");
             if(Directory.Exists(target))throw new IOException("Already installed. Open "+target+" and run "+app+".");
@@ -32,7 +32,7 @@ class Installer {
             } finally {if(Directory.Exists(stage))Directory.Delete(stage,true);}
             string exe=Path.Combine(target,app);
             dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-            string link=Path.Combine(test?target:Environment.GetFolderPath(Environment.SpecialFolder.Programs),"ReCycle-PiSCSI Alpha 0.2.lnk");
+            string link=Path.Combine(test?target:Environment.GetFolderPath(Environment.SpecialFolder.Programs),"ReCycle-PiSCSI Alpha 0.3.lnk");
             dynamic shortcut=shell.CreateShortcut(link);
             if(File.Exists(link)){
                 string old=shortcut.TargetPath;

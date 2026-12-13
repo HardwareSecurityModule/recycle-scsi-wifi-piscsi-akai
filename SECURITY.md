@@ -10,10 +10,14 @@ The Pi uses a root-owned home, login shell, authorized_keys and helper files. Th
 
 The reader can pause disk emulation and read RAM. Optional creation access can interrupt disk emulation and create samples and programs. A key holder can use these capabilities independently of ReCycle dialogs. Repeated requests can disrupt the sampler. Writes may leave partial data on failure. Keep backups and use a trusted network. The 0.2.4 installer and login have been tested on one Pi. Recovery relies on fault-injection tests. It has no independent security audit.
 
+## 0.3.0 community test
+
+The Pi reader is configured for one model at setup. For S2000 or S3000XL, setup removes the managed creator and its sudo rule. The reader checks SCSI INQUIRY before Akai mode commands on each experimental read. Device identification can be inaccurate. The S1000 path assumes the correct device at ID 6. Always select the real model and confirm the SCSI configuration before setup. See [TESTING.md](TESTING.md) for limits and switching back.
+
 ## Upgrading from 0.1 or 0.2.x
 
-1. Keep the old installation available and close ReCycle. Install 0.2.4 alongside it.
-2. Transmit is enabled by default in 0.2.4. For a staged migration, clear it before using Set up Pi. Verify Check Pi, then test Receive while the sampler is idle. Only enable Transmit and repeat setup when you want to grant creation access.
+1. Keep the old installation available and close ReCycle. Install 0.3.0 alongside it.
+2. Transmit is enabled by default for S1000. For a staged migration, clear it before using Set up Pi. Verify Check Pi, then test Receive while the sampler is idle. Only enable Transmit and repeat setup when you want to grant creation access.
 3. To revoke write access, clear Enable Transmit and repeat Set up Pi. Clearing the box alone affects the launcher preference.
 4. After successful migration, review legacy grants separately. The new installer intentionally leaves the old recycle-reader, recycle-create and akaisds-s1000 rules under the old administrator untouched. Do not remove shared permissions until their dependants are known.
 5. To revoke both managed capabilities use Uninstall PiSCSI bridge with the original key available and no active sessions. This checks the installation fingerprint and removes the dedicated account, rule and managed files. It does not remove PiSCSI, the disk, the local private key or the old administrator grants. If the key is lost or compromised ask the Pi administrator to disable that account and review all authorized systems immediately.
@@ -24,7 +28,7 @@ Test installation on a spare Pi first. Confirm the account has no supplementary 
 
 OpenSSH key restrictions are documented in [sshd(8)](https://manpages.debian.org/trixie/openssh-server/sshd.8.en.html). See [sudoers(5)](https://manpages.debian.org/trixie/sudo/sudoers.5.en.html) for command argument matching and NOPASSWD.
 
-## Recovery in 0.2.4
+## Recovery in 0.2.4 and 0.3.0
 
 A pending Windows marker blocks another submission in the same session folder. The Pi serializes bus use and retains the most recent write receipt in /var/lib/recycle-bridge. Receipts include sample names, the program, and hashes if audio verification was enabled. The disk fingerprint covers the reported path and geometry, not the full image. A receipt records a completed operation, not a guarantee that RAM survived a later reboot. Only the most recent receipt is kept. A different client or installation can replace it.
 

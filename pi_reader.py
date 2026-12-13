@@ -138,7 +138,7 @@ class Bus:
             elif len(result) == size:
                 return bytes(result)
         if not result:
-            raise TimeoutError("No S1000 response")
+            raise TimeoutError("No sampler response")
         expected = "SysEx end (F7)" if size is None else f"{size} PCM bytes"
         raise TimeoutError(f"Received {len(result)} bytes before timeout waiting for {expected}, "
                            f"end={result[-12:].hex()}")
@@ -194,7 +194,7 @@ class Sampler:
     def names(self):
         raw = self.request(4)
         if len(raw) < 2 or len(raw) != 2 + 12 * (raw[0] + 128 * raw[1]):
-            raise RuntimeError("Invalid S1000 list length")
+            raise RuntimeError("Invalid sampler list length")
         return [name(raw[i:i + 12]) for i in range(2, len(raw), 12)]
 
     def block(self, code, address):
@@ -246,6 +246,125 @@ class Sampler:
                 raise RuntimeError(f"Inconsistent S1000 read near frame {done}")
             result.extend(chunk[2*overlap:])
         return bytes(result)
+
+
+CONFIGURED_MODEL = "S1000"
+XL_MODELS = ("S2000", "S3000XL")
+XL_FRAMES = 8192
+
+
+def identify_xl(bus, model):
+    raw=bus.command(bytes.fromhex("120000002400"),read=36)
+    if len(raw)!=36:
+        raise ValueError("Short SCSI INQUIRY response")
+    def field(data):
+        return re.sub("[^A-Z0-9 ._-]", "?", data.strip(b"\0 ").decode("ascii","replace").upper())
+    vendor,product,revision=field(raw[8:16]),field(raw[16:32]),field(raw[32:36])
+    identity=f"{vendor} / {product} / {revision}"
+    # Do not send Akai mode commands to an unexpected target.
+    if (model not in XL_MODELS or not vendor.startswith("AKAI") or
+            not re.fullmatch(model+r"(?:SAMPLER)?",product.replace(" ",""))):
+        raise RuntimeError(f"Expected {model} at ID 6. INQUIRY returned {identity}")
+    return identity
+
+
+def decode_packet(frame,channel,sequence):
+    if (len(frame)!=127 or frame[:5]!=bytes([240,126,channel,2,sequence])
+            or frame[-1]!=247 or max(frame[1:-1])>127):
+        raise ValueError(f"Unexpected SDS packet, expected {sequence}")
+    checksum=0
+    for byte in frame[1:-1]:
+        checksum ^= byte
+    if checksum:
+        raise ValueError(f"SDS checksum failed at packet {sequence}")
+    out=bytearray()
+    for i in range(5,125,3):
+        hi,mid,lo=frame[i:i+3]
+        if lo & 31:
+            raise ValueError("Invalid 16-bit SDS alignment")
+        # Akai RSPACK carries the original signed word in three 7-bit fields.
+        out.extend(((hi<<9)|(mid<<2)|(lo>>5)).to_bytes(2,"little"))
+    return out
+
+
+class ExtendedSampler(Sampler):
+    """Experimental MIDI-over-SCSI reads for the XL family. No bulk writes."""
+    def pending(self):
+        return int.from_bytes(self.bus.command(bytes.fromhex("0d0000000000"),read=3),"big")
+
+    def chunk(self,n):
+        return self.bus.command(b"\x0e\x00"+n.to_bytes(3,"big")+b"\x00",read=n)
+
+    def drain(self):
+        for _ in range(8):
+            n=self.pending()
+            if not n:
+                return
+            self.chunk(min(n,8192))
+        raise RuntimeError("Sampler has pending data. Wait for it to become idle.")
+
+    def request(self,code,payload=b"",expected=None):
+        self.drain()
+        return super().request(code,payload,expected)
+
+    def block(self,code,address):
+        # Extended SysEx uses a selector, zero byte offset and two 7-bit size bytes.
+        if code not in (6,8,10) or len(address)!=(3 if code==8 else 2):
+            raise ValueError("Unexpected extended header request")
+        prefix=address+(b"" if code==8 else b"\0")+number(0)+number(192)
+        raw=self.request({6:0x27,8:0x29,10:0x2b}[code],prefix)
+        payload=raw[len(prefix):]
+        if not raw.startswith(prefix) or len(payload)!=384 or max(payload)>15:
+            raise ValueError(f"Expected 192-byte extended header, received {len(payload)} nibbles")
+        return bytes(a|(b<<4) for a,b in zip(payload[::2],payload[1::2]))
+
+    def read_audio(self,address,count):
+        if not 1<=count<=XL_FRAMES:
+            raise ValueError("Tester limit is 8192 frames. Select a shorter mono sample.")
+        self.drain()
+        self.send(12,address+number(0,4)+number(count,4)+b"\x01\x00")
+        raw=bytearray()
+        pcm=bytearray()
+        seq=0
+        header_seen=False
+        deadline=time.monotonic()+100
+        idle=0
+        while time.monotonic()<deadline:
+            n=self.pending()
+            if not n:
+                idle+=1
+                if idle>=20:
+                    break
+                time.sleep(.04)
+                continue
+            idle=0
+            raw.extend(self.chunk(min(n,8192)).translate(None,b"\xf8\xfe"))
+            while raw:
+                if raw[0]!=240:
+                    raise ValueError("Expected SDS start byte")
+                end=raw.find(b"\xf7")
+                if end<0:
+                    if len(raw)>127:
+                        raise ValueError("SDS packet too long")
+                    break
+                frame=bytes(raw[:end+1])
+                del raw[:end+1]
+                if frame[:4]==bytes([240,126,self.channel,1]):
+                    if (header_seen or pcm or len(frame)!=21 or frame[4:6]!=address or
+                            frame[6]!=16 or frame[10:13]!=number(count,3)):
+                        raise ValueError("Mismatched SDS header")
+                    header_seen=True
+                    ack=0
+                else:
+                    pcm.extend(decode_packet(frame,self.channel,seq))
+                    ack=seq
+                    seq=(seq+1)&127
+                self.bus.send(bytes([240,126,self.channel,127,ack,247]))
+                if len(pcm)>=2*count:
+                    if raw or n>8192:
+                        raise ValueError("Unexpected extra SDS data")
+                    return bytes(pcm[:2*count])
+        raise TimeoutError(f"SDS stalled after {len(pcm)//2} of {count} frames")
 
 
 # Kept outside the install directory so a helper upgrade cannot erase a receipt.
@@ -315,13 +434,19 @@ def recover_disk():
 
 def check_status(saved):
     last=latest()
-    return dict(ready=True,protocol=4,disk=disk_id(saved),last=last)
+    return dict(ready=True,model=CONFIGURED_MODEL,protocol=4,disk=disk_id(saved),last=last)
 
 
 def transaction(request, bus):
     if not isinstance(request,dict):
         raise ValueError("Expected a request object")
     action = request.get("action")
+    model=CONFIGURED_MODEL
+    extended=model in XL_MODELS
+    if action != "check":
+        request=request.copy()
+        if request.pop("model","S1000")!=model or (not extended and model!="S1000"):
+            raise ValueError("Wrong Pi profile. Run Set up Pi for the selected sampler.")
     if set(request) != ({"action","kind","channel","name"} if action=="get" else {"action","kind","channel"}):
         raise ValueError("Unexpected request fields")
     if type(request["channel"]) is not int:
@@ -344,15 +469,20 @@ def transaction(request, bus):
         run("systemctl", "stop", "piscsi")
         if run("systemctl", "show", "piscsi", "-p", "MainPID", "--value") != "0":
             raise RuntimeError("PiSCSI still owns the adapter")
+        identity=identify_xl(bus,model) if extended else None
         try:
             bus.mode("midi")
-            sampler = Sampler(bus, 0)
+            sampler = (ExtendedSampler if extended else Sampler)(bus, 0)
             names = sampler.names()
             if action == "list":
-                return {"names": names}
-            if names.count(request["name"]) != 1:
-                raise ValueError("Refresh the sample list")
-            return sampler.download(names.index(request["name"]), request["name"])
+                result={"names": names}
+            else:
+                if names.count(request["name"]) != 1:
+                    raise ValueError("Refresh the sample list")
+                result=sampler.download(names.index(request["name"]), request["name"])
+            if extended:
+                result.update(model=model,identity=identity)
+            return result
         finally:
             bus.mode("normal")
     finally:

@@ -2,6 +2,10 @@
 
 **[Official PiSCSI repository on GitHub](https://github.com/PiSCSI/piscsi)** · [Windows prerelease](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-S1000/releases) · [Setup guide](START.txt) · [Security](SECURITY.md)
 
+**[S2000 and S3000XL community test guide](TESTING.md)** - 0.3.0 adds two untested, receive-only profiles for short mono samples up to 8,192 frames. Select your physical model before Pi setup. Original S3000 excluded. [Previous S1000 release](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-S1000/releases/tag/v0.2.4-alpha).
+
+## S1000
+
 Send samples and sliced loops from ReCycle 2.0 on Windows to a real Akai S1000 over Wi-Fi. Receive samples back into ReCycle, or turn a sliced loop into a playable Akai program with a separate keyboard assignment for each slice.
 
 ```text
@@ -11,7 +15,7 @@ ReCycle 2.0  →  private ASPI DLL  ⇄  SSH over Wi-Fi  ⇄  Raspberry Pi  ⇄ 
 The launcher runs a separate copy of your installed ReCycle executable with a 32-bit ASPI adapter. The bridge translates ReCycle's S3000XL requests for the S1000. Neither ReCycle nor any commercial sample content is distributed here.
 
 > [!WARNING]
-> **0.2.4 is an experimental Windows x64 prerelease.** Back up the sampler and disk. Live transfers pause PiSCSI disk emulation. Keep the Akai idle in normal MIDI mode, with no disk or MIDI activity. Transmit is enabled by default and creates new RAM items without a second confirmation. It never saves them to disk. An interrupted transfer may leave partial items.
+> **0.3.0 is an experimental Windows x64 prerelease.** Back up the sampler and disk. Live transfers pause PiSCSI disk emulation. Keep the Akai idle in normal MIDI mode, with no disk or MIDI activity. Transmit is enabled by default and creates new RAM items without a second confirmation. It never saves them to disk. An interrupted transfer may leave partial items.
 
 ## Tested configuration
 
@@ -25,7 +29,7 @@ The launcher runs a separate copy of your installed ReCycle executable with a 32
 ## First transfer
 
 1. Download the Windows ZIP and checksum from [Releases](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-S1000/releases). Compare the SHA-256 with `Get-FileHash`, extract the complete archive and run **Setup.exe**. The build is unsigned. Python is included.
-2. Close ReCycle. Open **ReCycle-PiSCSI Alpha 0.2**, locate your original ReCycle.exe and enter the Pi administrator address, for example `pi@piscsi.local`. For a hardware-free trial choose **Offline simulator**.
+2. Close ReCycle. Open **ReCycle-PiSCSI Alpha 0.3**, locate your original ReCycle.exe and enter the Pi administrator address, for example `pi@piscsi.local`. For a hardware-free trial choose **Offline simulator**.
 3. Choose **Set up Pi** and verify the SSH fingerprint. Clear **Enable Transmit** before setup for receive-only permission. Setup uses sudo to provision a restricted account. **Upgrading from 0.2.3 requires this step** and replaces the shared login key. Use the same hostname for future connections.
 4. Select **Check Pi**, then **Launch ReCycle**. In Sampler Settings choose **AKAI S3000XL via SCSI**, the PiSCSI virtual bus and **ID 6**. Verify tests the virtual adapter. **Receive** reads the real sampler.
 5. Try a short mono sound. For mapped slices turn off **Transmit As One Sample**. Wait for **Sent** or **Verified** in the launcher before using the sampler. Select the new program and play the indicated MIDI notes.
@@ -36,7 +40,7 @@ The launcher runs a separate copy of your installed ReCycle executable with a 32
 
 If the connection drops, **do not resend**. Check Pi looks for a matching receipt and original disk. If it cannot confirm the operation, inspect RAM and disk ID 5 before acknowledging an unknown outcome. See [Recovery and migration](SECURITY.md). The earlier long-sample mismatch above the current size limit remains unresolved.
 
-Earlier hardware tests confirmed mono transfers in both directions and four slices mapped to MIDI notes 36–39. See [hardware notes and developer workflow](DEVELOPMENT.md), [0.2.3 audit](AUDIT-0.2.3.md) and [0.2.4 release notes](CHANGELOG.md). Interrupted transfers are simulated in tests.
+Earlier hardware tests confirmed mono transfers in both directions and four slices mapped to MIDI notes 36–39. See [hardware notes and developer workflow](DEVELOPMENT.md), [0.2.3 audit](AUDIT-0.2.3.md) and [release notes](CHANGELOG.md). Interrupted transfers are simulated in tests.
 
 ## Build on Windows x64
 

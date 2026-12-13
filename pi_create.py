@@ -163,6 +163,8 @@ def commit_write(job,entries,bus,saved):
 
 
 def main():
+    if io.CONFIGURED_MODEL != "S1000":
+        raise ValueError("RAM creation requires the S1000 profile")
     import fcntl
     os.environ["PATH"]="/usr/local/bin:/usr/bin:/bin:/usr/sbin"
     raw=sys.stdin.buffer.read(48000000)

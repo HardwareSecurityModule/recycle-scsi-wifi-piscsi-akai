@@ -1,3 +1,14 @@
+## ReCycle-PiSCSI 0.3.0 alpha
+
+**Community test for Akai S2000 and S3000XL owners.** Both profiles are experimental and receive-only. Neither has been tried on real hardware. The original S3000 is excluded.
+
+- Select the physical model before Set up Pi. Inside ReCycle use AKAI S3000XL via SCSI for either model.
+- Try Receive to check identification and the sample list, then one short mono sound up to 8,192 frames. Verify alone is simulated.
+- S1000 retains its existing receive and RAM creation paths. The Windows versions install separately. Pi setup replaces the active bridge profile and removes RAM creation permission for the new models.
+- Back up RAM and disk. Keep the Akai idle. Every live read pauses PiSCSI disk emulation. The Windows x64 ZIP is unsigned and requires your own ReCycle 2.0.
+
+[Read the test guide and feedback checklist](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-S1000/blob/v0.3.0-alpha/TESTING.md) before installing. The [previous S1000 release](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-S1000/releases/tag/v0.2.4-alpha) remains available.
+
 ## ReCycle-PiSCSI 0.2.4 alpha
 
 Wireless transfers between ReCycle 2.0 for Windows and an Akai S1000 through PiSCSI. Includes a Windows launcher, private ASPI DLL, Python runtime and Pi setup tools. Supply your own installed ReCycle and compatible PiSCSI hardware.

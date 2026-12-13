@@ -11,12 +11,20 @@ from transport import SSH, KEY as LEGACY_KEY, identity, transfer_command
 import send, activity
 
 
-def check(address, writer, acknowledge=False):
+def validate_profile(model,writer):
+    if model not in ("S1000","S2000","S3000XL") or (writer and model!="S1000"):
+        raise ValueError("Unsupported sampler or Transmit mode")
+
+
+def check(address, writer, acknowledge=False, model="S1000"):
+    validate_profile(model,writer)
     activity.folder.mkdir(exist_ok=True)
     if not identity(address).exists():
         raise RuntimeError("Use Set up Pi to create a restricted bridge key first.")
     with send.transfer_lock(activity.folder):
         status=send.check_status(address)
+        if status.get("model","S1000")!=model:
+            raise RuntimeError("Pi profile differs. Run Set up Pi for the selected model.")
         outcome=send.reconcile(activity.folder,address,status,acknowledge)
     if outcome:
         print(outcome)
@@ -27,7 +35,8 @@ def check(address, writer, acknowledge=False):
     print("Restricted login, reader and disk checked." + (" RAM creation allowed." if writer else ""))
 
 
-def setup(address, writer, action):
+def setup(address, writer, action, model="S1000"):
+    validate_profile(model,writer)
     KEY=identity(address)
     if address.startswith("recycle@"):
         raise ValueError("Use your Pi administrator login for setup.")
@@ -46,6 +55,10 @@ def setup(address, writer, action):
     # Copy a readable, self-contained installer. Never upload a private key.
     files = {op:(ROOT/file).read_text(encoding="utf8") for op,file in
              [("read","pi_reader.py"),("create","pi_create.py"),("gateway","gateway.py")]}
+    marker='CONFIGURED_MODEL = "S1000"'
+    if files["read"].count(marker)!=1:
+        raise RuntimeError("Cannot configure reader profile")
+    files["read"]=files["read"].replace(marker,"CONFIGURED_MODEL = "+json.dumps(model))
     source = (ROOT/"provision.py").read_text(encoding="utf8")
     previous=None
     if LEGACY_KEY.with_suffix(".pub").is_file():
@@ -61,19 +74,23 @@ def setup(address, writer, action):
     finally:
         subprocess.run(ssh+["rm -f "+folder+"/setup.py && rmdir "+folder],check=False)
     if action == "Install":
-        check(address,writer)
+        if model=="S1000":
+            check(address,writer)
+        else:
+            check(address,writer,model=model)
 
 
 def main():
-    action, address, permission = sys.argv[1:]
+    action, address, permission = sys.argv[1:4]
+    model, = sys.argv[4:] or ["S1000"]
     if not re.fullmatch(r"[a-z_][a-z0-9_-]*@[a-zA-Z0-9][a-zA-Z0-9.-]{0,149}", address):
         raise ValueError("Expected admin@hostname")
     if action not in {"Check","Install","Remove","Resolve"} or permission not in {"read","write"}:
         raise ValueError("Invalid request")
     if action in ("Check","Resolve"):
-        check(address, permission=="write",action=="Resolve")
+        check(address, permission=="write",action=="Resolve",model)
     else:
-        setup(address,permission=="write",action)
+        setup(address,permission=="write",action,model)
 
 
 if __name__=="__main__":
