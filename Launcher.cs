@@ -1,0 +1,167 @@
+using System;
+using System.IO;
+using System.Drawing;
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using System.Reflection;
+[assembly: AssemblyTitle("ReCycle-PiSCSI")]
+[assembly: AssemblyVersion("0.1.0.0")]
+
+class Bridge : Form {
+    static readonly string root = AppDomain.CurrentDomain.BaseDirectory;
+    static string At(string file) { return Path.Combine(root,file); }
+    static readonly string prefs = At("settings.txt");
+    static readonly Color ink = Color.FromArgb(26,42,58), accent = Color.FromArgb(0,106,99);
+    TextBox exe, host;
+    Label status;
+    CheckBox send, offline;
+    Button setup, check, launch, remove;
+    bool busy;
+    T Add<T>(T c,int x,int y,int w,int h,string text) where T:Control {
+        c.SetBounds(x,y,w,h);
+        c.Text=text;
+        Controls.Add(c);
+        return c;
+    }
+    Label Caption(int x,int y,int w,int h,string s) {
+        return Add(new Label { TextAlign=ContentAlignment.MiddleLeft },x,y,w,h,s);
+    }
+    Button ActionButton(int x,int y,int w,string text,EventHandler fn) {
+        Button b=Add(new Button { FlatStyle=FlatStyle.Flat, BackColor=Color.White, Cursor=Cursors.Hand },x,y,w,37,text);
+        b.FlatAppearance.BorderColor=Color.FromArgb(184,198,205);
+        b.Click+=fn;
+        return b;
+    }
+    Bridge() {
+        Text="ReCycle-PiSCSI";
+        Font=new Font("Segoe UI",10);
+        BackColor=Color.FromArgb(244,247,249); ForeColor=ink;
+        AutoScaleDimensions=new SizeF(96,96); AutoScaleMode=AutoScaleMode.Dpi;
+        ClientSize=new Size(588,552); FormBorderStyle=FormBorderStyle.FixedSingle;
+        MaximizeBox=false; StartPosition=FormStartPosition.CenterScreen;
+        Panel header=Add(new Panel {BackColor=ink},0,0,588,85,"");
+        Label title=Caption(24,10,410,38,"ReCycle  /  PiSCSI");
+        title.Font=new Font(Font.FontFamily,18,FontStyle.Bold);
+        title.ForeColor=Color.White; title.BackColor=ink; header.Controls.Add(title);
+        Label sub=Caption(26,49,535,25,"AKAI S1000     /     Target 6    ·    Disk 5    ·    Initiator 7    ·    LUN 0");
+        sub.ForeColor=Color.LightCyan; sub.BackColor=ink; header.Controls.Add(sub);
+        Label tag=Caption(447,17,118,25,"0.1.0   ALPHA");
+        tag.TextAlign=ContentAlignment.MiddleCenter; tag.BackColor=accent; tag.ForeColor=Color.White; header.Controls.Add(tag);
+        string[] saved=File.Exists(prefs)?File.ReadAllLines(prefs):new string[0];
+        Caption(24,99,500,26,"ReCycle 2.0 executable");
+        exe=Add(new TextBox(),26,132,418,29,saved.Length==2?saved[0]:@"C:\ReCycle\ReCycle.exe");
+        ActionButton(454,126,108,"Browse...",delegate {
+            using(var d=new OpenFileDialog { Filter="ReCycle application|ReCycle.exe", CheckFileExists=true })
+                if(d.ShowDialog()==DialogResult.OK) exe.Text=d.FileName;
+        });
+        Caption(24,174,430,26,"Pi SSH address");
+        host=Add(new TextBox(),26,207,280,29,saved.Length==2?saved[1]:"pi@piscsi.local");
+        check=ActionButton(318,201,115,"Check Pi",async delegate {await Run("Check");});
+        setup=ActionButton(442,201,120,"Set up Pi",async delegate {await Run("Install");});
+        status=Caption(26,252,536,67,"Check Pi verifies SSH, the bridge and the disk configuration. It does not contact the sampler.");
+        status.BackColor=Color.White; status.Padding=new Padding(10,0,10,0);
+        send=Add(new CheckBox(),26,330,540,28,"Enable Transmit to RAM (confirm each transfer)");
+        offline=Add(new CheckBox(),26,361,535,28,"Offline simulator (synthetic SINE only)");
+        offline.CheckedChanged+=delegate {send.Checked=false; UpdateMode();};
+        send.CheckedChanged+=delegate {ResetStatus();};
+        host.TextChanged+=delegate {ResetStatus();};
+        Caption(24,398,540,53,"Keep the Akai idle in normal MIDI mode. Transfers pause disk emulation.\nBack up RAM and disk first. Maximum 447,429 frames per sample.");
+        remove=ActionButton(26,471,154,"Remove helpers",async delegate {await Run("Remove");});
+        ActionButton(190,471,112,"Quick start",delegate {Process.Start(Path.Combine(Environment.SystemDirectory,"notepad.exe"),"\""+At("START.txt")+"\"");});
+        launch=ActionButton(317,471,245,"Launch ReCycle",async delegate {await Run("Launch");});
+        launch.BackColor=accent; launch.ForeColor=Color.White; launch.FlatAppearance.BorderSize=0;
+        Caption(24,516,538,25,"In ReCycle select AKAI S3000XL via SCSI, virtual bus, ID 6.").ForeColor=accent;
+        FormClosing+=delegate(object o,FormClosingEventArgs e){if(busy)e.Cancel=true;};
+    }
+    void ResetStatus() {status.Text=offline.Checked?"Offline mode uses no SSH or sampler.":"Ready to check the "+(send.Checked?"reader and RAM creator.":"reader.");}
+    void UpdateMode() {
+        host.Enabled=check.Enabled=remove.Enabled=setup.Enabled=send.Enabled=!busy&&!offline.Checked;
+        offline.Enabled=exe.Enabled=launch.Enabled=!busy;
+        if(!busy) ResetStatus();
+    }
+    static bool Valid(string address) {
+        return address.Length<=150 && Regex.IsMatch(address,@"\A[a-z_][a-z0-9_-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*\z");
+    }
+    static ProcessStartInfo StartInfo(string app,string args) {
+        return new ProcessStartInfo(app,args){WorkingDirectory=root,UseShellExecute=false};
+    }
+    static void Require(bool good,string msg) {if(!good)throw new Exception(msg);}
+    static ProcessStartInfo Session(string pi,bool write) {
+        var p=StartInfo(At(@"session\ReCycle.exe"),"");
+        p.WorkingDirectory=At("session");
+        foreach(string v in new[]{"RECYCLE_PI","RECYCLE_PYTHON","RECYCLE_CAPTURE","RECYCLE_REVIEW"}) p.EnvironmentVariables.Remove(v);
+        if(pi!=null) {
+            p.EnvironmentVariables["RECYCLE_PI"]=pi;
+            p.EnvironmentVariables["RECYCLE_PYTHON"]=At(@"runtime\python.exe");
+            if(write) p.EnvironmentVariables["RECYCLE_CAPTURE"]=p.EnvironmentVariables["RECYCLE_REVIEW"]="1";
+        }
+        return p;
+    }
+    static string Configure(string op,string pi,bool write) {
+        string ps=Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe");
+        var p=StartInfo(ps,"-NoProfile -ExecutionPolicy Bypass -File \""+At("bridge.ps1")+"\" -Action "+op+" -Pi "+pi+(write?" -Writer":""));
+        bool quiet=op=="Check";
+        p.CreateNoWindow=quiet; p.RedirectStandardOutput=quiet;
+        using(Process child=Process.Start(p)) {
+            string report=quiet?child.StandardOutput.ReadToEnd().Trim():"";
+            child.WaitForExit();
+            Require(child.ExitCode==0,report.Length>0?report:"Setup did not complete. See Quick start.");
+            return report;
+        }
+    }
+    async Task Run(string op) {
+        if(busy)return;
+        string pi=host.Text.Trim(),source=exe.Text.Trim(),result="";
+        bool live=!offline.Checked, write=send.Checked;
+        try {
+            Require(!live||Valid(pi),"Enter the SSH address as user@hostname or user@IPv4.");
+            if(op!="Check")Require(Process.GetProcessesByName("ReCycle").Length==0,"Save your work and close ReCycle first.");
+            if(op=="Install"||op=="Remove") {
+                string msg=op=="Remove"?"Remove both matching Pi helpers and their sudo rules? SSH keys will stay in place.":
+                "Set up SSH and install the "+(write?"reader and RAM creator":"reader")+" with command-specific passwordless sudo? This account can pause disk emulation and read samples"+(write?" and create RAM items.":".");
+                if(MessageBox.Show(msg,Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            }
+            busy=true; UpdateMode();
+            if(live)File.WriteAllLines(prefs,new[]{source,pi});
+            if(op=="Launch"){
+                Require(File.Exists(source)&&String.Equals(Path.GetFileName(source),"ReCycle.exe",StringComparison.OrdinalIgnoreCase),"Browse to your installed ReCycle.exe.");
+                Require(root.Length<165 && File.Exists(At(@"session\wnaspi32.dll")),"Install the complete package in a shorter path.");
+            }
+            if(live) {
+                status.Text=(op=="Check"||op=="Launch")?"Checking the Pi...":"Follow the setup window. Keep this launcher open.";
+                result=await Task.Run(()=>Configure(op=="Launch"?"Check":op,pi,write));
+                if(op=="Remove")result="Matching helpers removed. SSH keys are unchanged.";
+                if(op=="Install")result="Setup complete. Use Check Pi to confirm readiness.";
+            }
+            if(op=="Launch"){
+                var p=Session(live?pi:null,write);
+                Require(Process.GetProcessesByName("ReCycle").Length==0,"ReCycle is already running.");
+                Require(!String.Equals(Path.GetFullPath(source),p.FileName,StringComparison.OrdinalIgnoreCase),"Choose the original ReCycle installation.");
+                File.Copy(source,p.FileName,true);
+                Process.Start(p);
+                result="Launched ReCycle in "+(!live?"offline":write?"receive and confirmed transmit":"receive-only")+" mode.";
+            }
+        }catch(Exception e){result=e.Message;}
+        finally{busy=false; UpdateMode();if(result.Length>0)status.Text=result;}
+    }
+    [STAThread] static int Main(string[] args) {
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        if(args.Length==1&&args[0]=="--self-test"){
+            if(!Valid("pi@localhost")||Valid("-o@test")||Valid("pi@host & x")||Valid("pi@x\n"))return 1;
+            if(Session(null,true).EnvironmentVariables.ContainsKey("RECYCLE_PI")||Session("pi@test",false).EnvironmentVariables.ContainsKey("RECYCLE_CAPTURE")||Session("pi@test",true).EnvironmentVariables["RECYCLE_REVIEW"]!="1")return 2;
+            using(var f=new Bridge()){
+                if(f.send.Checked||f.offline.Checked)return 3;
+                f.send.Checked=true; f.offline.Checked=true;
+                if(f.send.Checked||f.send.Enabled||f.setup.Enabled)return 4;
+                f.offline.Checked=false; f.Opacity=0; f.Show(); Application.DoEvents();
+                using(var b=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(b,new Rectangle(0,0,f.Width,f.Height)); b.Save(At("preview.png"));}
+            }
+            return 0;
+        }
+        try { Application.Run(new Bridge());return 0; }
+        catch(Exception e){MessageBox.Show(e.Message,"ReCycle-PiSCSI");return 1;}
+    }
+}

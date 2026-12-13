@@ -14,6 +14,7 @@ import time
 EXECUTOR = "/usr/local/bin/s2pexec"
 CHARS = "0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ#+-."
 MAX_PCM = 0xFFFFFE
+ALPHA_FRAMES = 447429
 # Lakai's conservative bulk read size. A pending count can span many CDBs.
 BULK_READ_BYTES = 16382
 
@@ -189,10 +190,24 @@ class Sampler:
         header = self.block(10, address)
         if header[0] != 3 or name(header[3:15]) != selected:
             raise ValueError("Sampler selection changed")
-        audio = self.read_audio(address, frames(header))
+        count = frames(header)
+        if count > ALPHA_FRAMES:
+            raise ValueError("Alpha limit is 447429 frames per sample")
+        audio = self.read_audio(address, count)
         return {"data": base64.b64encode(header+audio).decode("ascii")}
 
     def read_audio(self, address, count):
+        # Use the hardware-tested single request for all supported transfers.
+        if count <= ALPHA_FRAMES:
+            self.bus.mode("bulk")
+            self.send(12, address + number(0,4) + number(count,4) + b"\x01\0")
+            data = self.bus.receive(count*2)
+            if len(data) != count*2:
+                raise RuntimeError("Incomplete S1000 audio")
+            return data
+        raise ValueError("Alpha limit is 447429 frames per sample")
+
+    def experimental_read_ranges(self, address, count):
         # Reissue RSPACK at absolute frame offsets. Verify 32 frames across
         # each join, so the new request cannot silently skip or duplicate audio.
         result = bytearray()

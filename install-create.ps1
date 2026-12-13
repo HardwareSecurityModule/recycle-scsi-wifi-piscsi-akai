@@ -16,6 +16,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not copy the helper' }
 $setup = @'
 set -eu
 cd "$1"
+trap 'rm -f helper permission setup.sh; cd /; rmdir "$1" || true' EXIT
 . /etc/os-release
 if [ "$VERSION_CODENAME" != trixie ] || [ "$(dpkg --print-architecture)" != arm64 ]; then
     echo "This installer requires Debian Trixie arm64." >&2
@@ -24,7 +25,7 @@ fi
 target=/usr/local/sbin/recycle-create
 rule=/etc/sudoers.d/recycle-create
 sed -i 's/\r$//' helper
-python3 -I -m py_compile helper
+python3 -I -c 'compile(open("helper","rb").read(),"helper","exec")'
 printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/recycle-create ""\n' "$(id -un)" > permission
 echo 'Allow this account to pause PiSCSI and create new samples and programs in RAM.'
 cat permission
@@ -33,6 +34,7 @@ sudo -v
 sudo /usr/sbin/visudo -cf permission
 if sudo test -e "$rule"; then sudo cmp permission "$rule"; fi
 if sudo test -e "$target" && ! sudo cmp -s helper "$target"; then
+    echo "2aad85c5df9387e4ecd8f86f2f15d2a52c99c7b7902c4c474e817018e72871dc  $target" | sha256sum -c - ||
     echo "e1b776a82ba446d7e5d2cfc9217bfe274de3499e8f099d90052ede8c4014fad0  $target" | sha256sum -c -
 fi
 sudo install -o root -g root -m 0755 helper "$target"

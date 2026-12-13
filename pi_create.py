@@ -33,6 +33,7 @@ def decode_job(job):
         h = bytes.fromhex(entry["header"])
         pcm = base64.b64decode(entry["pcm"],validate=True)
         require(len(h)==150 and h[0]==3 and len(pcm)==io.frames(h)*2, "Bad sample length")
+        require(io.frames(h)<=447429, "Alpha limit is 447429 frames per sample")
         require(0<=int.from_bytes(h[30:34],"little")<=int.from_bytes(h[34:38],"little")<=io.frames(h),
                 "Invalid playback range")
         name = io.name(h[3:15])
@@ -66,35 +67,12 @@ def write(s,fn,address,block):
     require(reply==b"\0",f"Block {fn:02x} rejected: {reply.hex()}")
 
 
-def resume_allowed(s,previous,samples,title):
-    # Only a local Pi administrator can provision a single-use recovery ticket.
-    from pathlib import Path
-    ticket=Path("/run/recycle-create.resume")
-    if len(samples)!=1 or not ticket.exists():
-        return False
-    key,(h,pcm)=next(iter(samples.items()))
-    if previous.count(key)!=1:
-        return False
-    pin=json.loads(ticket.read_text())
-    require(pin["sample"]==key and pin["program"]==title and previous.index(key)==pin["index"]
-            and hashlib.sha256(pcm).hexdigest()==pin["new"], "Wrong recovery job")
-    raw=base64.b64decode(s.download(pin["index"],key)["data"])
-    s.bus.mode("midi")
-    normalized=raw[:22]+bytes(4)+raw[26:136]+bytes(2)+raw[138:141]+bytes(51)+raw[150:]
-    require(normalized[:141]==h[:141] and hashlib.sha256(normalized).hexdigest()==pin["old"],
-            "Recovery slot changed; refusing write")
-    require(ticket.stat().st_uid==0 and not ticket.stat().st_mode & 0o022,"Unsafe recovery ticket")
-    ticket.unlink()
-    return True
-
-
 def upload(s,entries):
     samples,program,groups=entries
     title=io.name(program[3:15])
     previous=s.names()
     titles=programs(s)
-    resume=bool(set(samples).intersection(previous)) and title not in titles and resume_allowed(s,previous,samples,title)
-    require((resume or not set(samples).intersection(previous)) and title not in titles,
+    require(not set(samples).intersection(previous) and title not in titles,
             "Refusing duplicate sample or program name. Use a new name.")
     require(len(previous)+len(samples)<=255 and len(titles)<255,"Catalog full")
     # Never target an existing block. Allocate a distinct MIDI program number.
@@ -107,12 +85,9 @@ def upload(s,entries):
     checked={}
     for name,(h,pcm) in samples.items():
         require(s.names()==previous,"Sample catalog changed")
-        if resume:
-            after=previous
-        else:
-            write(s,11,io.number(len(previous)),h)
-            after=s.names()
-            require(sorted(after)==sorted(previous+[name]),"Unexpected sample allocation")
+        write(s,11,io.number(len(previous)),h)
+        after=s.names()
+        require(sorted(after)==sorted(previous+[name]),"Unexpected sample allocation")
         index=after.index(name)
         addr=io.number(index)
         require(s.block(10,addr)[3:15]==h[3:15],"Wrong sample allocated")

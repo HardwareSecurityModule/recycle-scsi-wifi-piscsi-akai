@@ -1,0 +1,54 @@
+ReCycle-PiSCSI    /    0.1.0 private alpha
+==========================================
+
+Extract the whole ZIP, then run Setup.exe. No administrator rights on Windows
+are required. Open ReCycle-PiSCSI Alpha from Start. Use your own installed
+ReCycle 2.0 for Windows. This build is unsigned and for private testing only.
+
+Compatibility
+  Windows x64, .NET Framework 4.8, Windows OpenSSH Client.
+  Pi running Debian Trixie arm64, Python 3, PiSCSI with scsictl, and SCSI2Pi
+  6.3 s2pexec already installed at /usr/local/bin/s2pexec.
+  Initiator-capable board, ID 7. S1000 ID 6, LUN 0, SysEx channel 0.
+  Exactly one PiSCSI hard disk at ID 5, LUN 0 with 512-byte sectors.
+  Do not use other configurations. Back up your disk and sampler RAM.
+
+Getting started
+  1. Close ReCycle. Browse to your original ReCycle.exe. Offline simulator
+     lets you try Receive with a synthetic SINE and no Pi.
+  2. For live use, enter user@host. Existing installations should try
+     Check Pi first. If it succeeds, skip setup. This checks the service,
+     disk and helper access. It does not probe the Akai.
+  3. New Pi? Choose Set up Pi. Confirm the SSH fingerprint with your Pi,
+     then follow the terminal prompts. The launcher stores no passwords.
+     Use an SSH agent for passphrase-protected keys. Setup grants narrowly
+     scoped passwordless sudo for the reader. Select Enable Transmit before
+     setup only if you also want to grant RAM creation. Unknown versions
+     or permissions can block setup. Do not force an overwrite.
+  4. Launch ReCycle. In Sampler Settings add AKAI S3000XL via SCSI.
+     Select ReCycle trace [PiSCSI virtual], ID 6. Verify is simulated.
+     Receive reads the real catalog. A separate copy of ReCycle.exe runs
+     beside the private ASPI DLL and may share your ReCycle preferences.
+
+Transfers
+  Keep the sampler idle in normal MIDI mode. Close other MIDI applications.
+  Each live operation temporarily stops disk emulation. Do not use the disk,
+  change the sample, disconnect or close the app until the operation ends.
+  Use mono sounds up to 447,429 frames per sample. No stereo testing yet.
+  Enable Transmit before Launch. Use a fresh name and no template. Select
+  Transmit As One Sample for a single sound, or clear it for mapped slices.
+  Review the names and note assignments. Only the separate Verified dialog
+  confirms the actual hardware write. No automatic disk save or rollback.
+  A failure can leave partial items. Check RAM and disk ID 5 before retrying.
+  If the disk does not return, stop using the sampler disk and check PiSCSI.
+
+Privacy and removal
+  Session captures (.rcp) include audio. Logs, results and captures stay
+  under %LOCALAPPDATA%\ReCycle-PiSCSI\0.1.0-alpha\session. Do not share
+  this folder. Delete unneeded captures after closing ReCycle.
+  Remove helpers checks both Pi files and sudo rules against this build
+  before deleting them, including matching pre-existing installations.
+  It leaves SSH keys intact. Only use it if no other client needs them.
+  To uninstall Windows files, close both apps, keep any wanted captures,
+  then delete the version folder and the ReCycle-PiSCSI Alpha shortcut
+  in shell:programs. The original ReCycle installation is untouched.

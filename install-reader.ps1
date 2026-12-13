@@ -16,6 +16,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not copy the helper' }
 $setup = @'
 set -eu
 cd "$1"
+trap 'rm -f helper permission setup.sh; cd /; rmdir "$1" || true' EXIT
 . /etc/os-release
 if [ "$VERSION_CODENAME" != trixie ] || [ "$(dpkg --print-architecture)" != arm64 ]; then
     echo "This installer requires Debian Trixie arm64." >&2
@@ -24,7 +25,7 @@ fi
 target=/usr/local/sbin/recycle-reader
 rule=/etc/sudoers.d/recycle-reader
 sed -i 's/\r$//' helper
-python3 -I -m py_compile helper
+python3 -I -c 'compile(open("helper","rb").read(),"helper","exec")'
 printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/recycle-reader ""\n' "$(id -un)" > permission
 echo 'This allows the reader to pause PiSCSI and read sample RAM.'
 cat permission

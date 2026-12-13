@@ -54,6 +54,15 @@ class TestSend(unittest.TestCase):
         for call in dialog.call_args_list:
             self.assertIn("36   HIT1\n37   HIT2\n38   HIT3\n39   HIT4",call.args[0])
 
+    def test_large_upload_rejected_before_ssh(self):
+        import base64
+        job=parse(example())
+        h=bytearray.fromhex(job["samples"][0]["header"])
+        h[26:30]=(447430).to_bytes(4,"little")
+        job["samples"][0].update(header=h.hex(),pcm=base64.b64encode(bytes(447430*2)).decode())
+        with self.assertRaisesRegex(ValueError,"Alpha limit"):
+            decode_job(job)
+
     def test_incomplete(self):
         for d in [example()[:-1],example()[:-5],example()*2,example()[397:]]:
             with self.assertRaises(ValueError):

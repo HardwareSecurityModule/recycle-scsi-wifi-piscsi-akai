@@ -56,6 +56,8 @@ def fetch(key):
     if (len(raw) != 150 + 2*frames or not 0 < frames <= 0x7fffff or
             raw[0] != 3 or raw[3:15] != encoded):
         raise ValueError("Mismatched S1000 header or PCM length")
+    if frames > 447429:
+        raise ValueError("Alpha limit is 447429 frames per sample")
     # Pass the shared sample fields through. Clear internal pointers and XL-only fields.
     header = bytearray(192)
     header[:141] = raw[:141]

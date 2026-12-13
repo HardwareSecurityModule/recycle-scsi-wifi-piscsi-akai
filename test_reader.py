@@ -50,6 +50,19 @@ class TestReader(unittest.TestCase):
         with self.assertRaises(ValueError):
             receive.fetch("list")
 
+class AlphaLimits(unittest.TestCase):
+    def test_supported_single_request(self):
+        from unittest.mock import Mock
+        bus=Mock()
+        sampler=pi_reader.Sampler(bus,0)
+        bus.receive.return_value=bytes(447429*2)
+        self.assertEqual(len(sampler.read_audio(bytes(2),447429)),894858)
+        bus.send.assert_called_once()
+        self.assertEqual(bus.send.call_args.args[0][7:15],bytes(4)+pi_reader.number(447429,4))
+        with self.assertRaisesRegex(ValueError,"Alpha limit"):
+            sampler.read_audio(bytes(2),447430)
+        bus.send.assert_called_once()
+
 class RangeTests(unittest.TestCase):
     def test_ranges(self):
         from unittest.mock import Mock
@@ -65,11 +78,51 @@ class RangeTests(unittest.TestCase):
                 self.assertLessEqual(length,131072)
                 return audio[2*offset:2*offset+n]
             bus.receive.side_effect=read
-            self.assertEqual(pi_reader.Sampler(bus,0).read_audio(bytes(2),count),audio)
+            self.assertEqual(pi_reader.Sampler(bus,0).experimental_read_ranges(bytes(2),count),audio)
 
     def test_overlap_mismatch(self):
         from unittest.mock import Mock
         bus=Mock()
         bus.receive.side_effect=[bytes(262144),bytes([1])*66]
         with self.assertRaisesRegex(RuntimeError,"Inconsistent"):
-            pi_reader.Sampler(bus,0).read_audio(bytes(2),131073)
+            pi_reader.Sampler(bus,0).experimental_read_ranges(bytes(2),131073)
+
+
+class RestoreTests(unittest.TestCase):
+    @patch("pi_reader.restore")
+    @patch("pi_reader.disk")
+    @patch("pi_reader.run")
+    def test_interrupted_read(self,run,disk,restore):
+        from unittest.mock import Mock,call
+        run.return_value="0"
+        bus=Mock()
+        with patch.object(pi_reader.Sampler,"names",side_effect=TimeoutError("interrupted")):
+            with self.assertRaisesRegex(TimeoutError,"interrupted"):
+                pi_reader.transaction(dict(kind="sample",channel=0,action="list"),bus)
+        self.assertEqual(bus.mode.call_args_list,[call("midi"),call("normal")])
+        restore.assert_called_once_with(disk.return_value)
+
+    @patch("pi_reader.restore")
+    @patch("pi_reader.disk")
+    @patch("pi_reader.run")
+    def test_check_never_stops_service(self,run,disk,restore):
+        from unittest.mock import call
+        self.assertEqual(pi_reader.transaction(dict(kind="sample",channel=0,action="check"),None),{"ready":True})
+        self.assertEqual(run.call_args_list,[call(pi_reader.EXECUTOR,"-v"),call("systemctl","is-active","piscsi")])
+        restore.assert_not_called()
+
+    @patch("pi_reader.disk")
+    @patch("pi_reader.run")
+    def test_reattach_only_when_empty(self,run,disk):
+        from unittest.mock import call
+        saved=("/images/one.hds","disk details")
+        disk.return_value=saved
+        run.return_value="no devices"
+        pi_reader.restore(saved)
+        self.assertEqual(run.call_args_list[-1],call("scsictl","-i","5","-c","attach","-t","hd","-f",saved[0]))
+        run.reset_mock()
+        run.return_value="| 5 | 0 | SCHD | /images/other.hds |"
+        disk.return_value=("another","disk")
+        with self.assertRaisesRegex(RuntimeError,"Disk details changed"):
+            pi_reader.restore(saved)
+        self.assertEqual(run.call_count,2)

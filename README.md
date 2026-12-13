@@ -2,7 +2,40 @@
 
 32-bit ASPI adapter for ReCycle 2.0 on Windows. The isolated copy uses the S3000XL profile at ID 6. In live mode it reads sample names and audio from a physical S1000 through SSH and PiSCSI. In offline mode it simulates SINE.
 
-## Live receive
+## Private Windows alpha 0.1.0
+
+For a packaged install see [START.txt](START.txt). Extract the complete ZIP and run Setup.exe.
+The C# Windows Forms launcher installs per user. It copies the user's ReCycle.exe into its session
+directory at launch. The system ASPI driver and original executable are unchanged. The package
+includes its own Python runtime. Use Check Pi before changing any existing helper installation.
+
+Receive is the default. Enabling Transmit requires explicit confirmation for each new RAM job.
+Each mono sample is limited to 447,429 frames pending further testing. The alpha uses single-request
+reads. The experimental range reader is only exercised by tests. The historical one-time recovery
+mechanism mentioned below is absent from the alpha. Never use a duplicate name.
+
+### Building on Windows x64
+
+Use Python 3.12 x64, Zig 0.13.0 in .tools/ziglang, Windows PowerShell and the .NET Framework 4.8
+compiler. Run these commands from a clean checkout.
+
+~~~powershell
+uv pip install --target .tools ziglang==0.13.0
+uv run --no-project --python 3.12 python -B package_alpha.py
+~~~
+
+The packager expects the Windows CPython layout with Lib, DLLs, LICENSE.txt and zlib1.dll used by
+the tested uv-managed interpreter. It compiles a synthetic SINE fixture, runs offline tests,
+stages only selected files, and produces a ZIP plus SHA-256 file in dist. No developer build folder,
+local settings, ReCycle binaries or captured PCM should be distributed. This private test package
+is unsigned. Review third-party redistribution terms and notices and select a project license
+before publication.
+
+Hardware findings below refer to the development bridge. The packaged launcher, fresh Pi setup,
+helper removal and recovery from real failures still require hardware acceptance testing.
+For the alpha, keep the fixed IDs documented in START.txt.
+
+## Developer workflow for live receive
 
 1. The tested setup uses S1000 ID 6, LUN 0, SysEx channel 0, Pi initiator ID 7 and one ordinary 512-byte sector PiSCSI disk on ID 5. Use an initiator-capable adapter. Record the original image and capacity with scsictl -i 5 -c show. Use normal MIDI mode and keep the sampler idle during every request. Close other MIDI applications.
 2. On the Pi, use the existing PiSCSI service with scsictl and SCSI2Pi 6.3 s2pexec in /usr/local/bin. The Windows PC needs an SSH key and verified host key, Windows OpenSSH, uv and Python 3.12. Set up the separate reader once using the installer below. It installs a root-owned script and a sudoers rule limited to invoking that script without arguments. Any holder of the SSH account can interrupt emulation and read samples. The existing AKAISDS helper and its permissions are independent.

@@ -1,6 +1,7 @@
+param([string]$Compiler)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
-$zig = ".\.tools\ziglang\zig.exe"
+$zig = if ($Compiler) { $Compiler } else { ".\.tools\ziglang\zig.exe" }
 if (!(Test-Path $zig)) {
     uv pip install --target .tools ziglang==0.13.0
     if ($LASTEXITCODE) { throw "Compiler setup failed" }
