@@ -1,5 +1,7 @@
 # ReCycle-PiSCSI
 
+**[Official PiSCSI repository on GitHub](https://github.com/PiSCSI/piscsi)**
+
 32-bit ASPI adapter for ReCycle 2.0 on Windows. The isolated copy uses the S3000XL profile at ID 6. In live mode it reads sample names and audio from a physical S1000 through SSH and PiSCSI. In offline mode it simulates SINE.
 
 ## Private Windows alpha 0.2.3
