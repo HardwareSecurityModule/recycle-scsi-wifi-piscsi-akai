@@ -1,0 +1,262 @@
+#!/usr/bin/python3 -I
+"""Standalone Pi-side helper. One complete transaction per SSH connection."""
+import base64
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+EXECUTOR = "/usr/local/bin/s2pexec"
+CHARS = "0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ#+-."
+MAX_PCM = 0xFFFFFE
+# Lakai's conservative bulk read size. A pending count can span many CDBs.
+BULK_READ_BYTES = 16382
+
+
+def run(*args, timeout=30):
+    result = subprocess.run(args, capture_output=True, timeout=timeout, text=True)
+    if result.returncode:
+        raise RuntimeError(f"{args[0]} failed: {(result.stderr or result.stdout).strip()[:300]}")
+    return result.stdout.strip()
+
+
+def disk():
+    listing = run("scsictl", "-l")
+    rows = [line for line in listing.splitlines() if line.startswith("|")]
+    if len(rows) != 2 or not re.fullmatch(r"\|\s*5\s*\|\s*0\s*\|\s*SCHD\s*\| +/.*", rows[1]):
+        raise RuntimeError("Expected one PiSCSI hard disk on ID 5, LUN 0")
+    image = rows[1].split("|", 4)[4].strip()
+    info = run("scsictl", "-i", "5", "-c", "show")
+    if not info.endswith(image) or not re.search(r"\b512 bytes per sector\s+\d+ bytes capacity\s+", info):
+        raise RuntimeError("Unsupported disk configuration")
+    return image, info
+
+
+def restore(saved):
+    run("systemctl", "start", "piscsi")
+    for attempt in range(20):
+        try:
+            listing = run("scsictl", "-l", timeout=3)
+            break
+        except (RuntimeError, subprocess.TimeoutExpired):
+            if attempt == 19:
+                raise
+            time.sleep(.25)
+    if not re.search(r"(?m)^\|\s*\d", listing):
+        run("scsictl", "-i", "5", "-c", "attach", "-t", "hd", "-f", saved[0])
+    if disk() != saved:
+        raise RuntimeError("Disk details changed after PiSCSI restart")
+
+
+class Bus:
+    def __init__(self, folder):
+        self.path = Path(folder) / "data"
+
+    def command(self, cdb, *, read=0, data=None):
+        args = [EXECUTOR, "-B", "7", "-i", "6:0", "-t", "15", "-c", cdb.hex()]
+        if read:
+            self.path.unlink(missing_ok=True)
+            args.extend(["-b", str(max(131072, read)), "-x", "-l", str(read), "-T", str(self.path)])
+        if data is not None:
+            self.path.write_bytes(data)
+            args.extend(["-f", str(self.path)])
+        run(*args)
+        if read:
+            # Avoid s2pexec 6.3 binary output truncation.
+            result = bytes.fromhex(self.path.read_text("ascii").replace(":", " "))
+            if len(result) != read:
+                raise RuntimeError(f"Short SCSI read {cdb.hex()}: got {len(result)} of {read} bytes")
+            return result
+
+    def mode(self, mode):
+        self.command(bytes([9, 0, int(mode != "normal"), int(mode == "bulk"), 0, 0]))
+
+    def send(self, data):
+        self.command(b"\x0c\0" + len(data).to_bytes(3, "big") + bytes(1), data=data)
+
+    def receive(self, size=None):
+        # Pending length describes the bytes ready now. A header can still
+        # be arriving when we poll. Keep a single request outstanding.
+        flag = bytes([128 if size is not None else 0])
+        limit = 200000 if size is None else size
+        result = bytearray()
+        empty = 0
+        deadline = time.monotonic() + 60
+        while empty < 12 and time.monotonic() < deadline:
+            count = int.from_bytes(self.command(b"\x0d\0\0\0\0" + flag, read=3), "big")
+            if not count:
+                empty += 1
+                time.sleep(.05)
+                continue
+            if count > limit - len(result):
+                raise RuntimeError(f"SCSI response exceeds {limit} bytes ({len(result)} + {count})")
+            empty = 0
+            # Drain the reported byte count before polling again. Never retry a
+            # short data read in place: the sampler may have advanced already.
+            remaining = count
+            while remaining:
+                length = min(remaining, BULK_READ_BYTES) if size is not None else remaining
+                cdb = b"\x0e\0" + length.to_bytes(3, "big") + flag
+                try:
+                    chunk = self.command(cdb, read=length)
+                except RuntimeError as error:
+                    raise RuntimeError(f"{error} (offset {len(result)}, pending {count})") from error
+                result.extend(chunk)
+                remaining -= length
+            if size is None:
+                if b"\xf7" in chunk:
+                    return bytes(result)
+            elif len(result) == size:
+                return bytes(result)
+        if not result:
+            raise TimeoutError("No S1000 response")
+        expected = "SysEx end (F7)" if size is None else f"{size} PCM bytes"
+        raise TimeoutError(f"Received {len(result)} bytes before timeout waiting for {expected}, "
+                           f"end={result[-12:].hex()}")
+
+
+def number(value, width=2):
+    return bytes((value >> (7 * i)) & 127 for i in range(width))
+
+
+def sysex_reply(raw, prefix, code):
+    # Only decode the SysEx channel here. PCM can contain every byte value.
+    # MIDI clock and active sensing can occur even within a SysEx message.
+    frame = raw.translate(None, b"\xf8\xfe")
+    end = frame.find(b"\xf7")
+    if (not frame.startswith(prefix) or end < len(prefix)
+            or any(frame[end + 1:]) or any(b >= 128 for b in frame[5:end])):
+        high = next((f"{i}:{b:02x}" for i, b in enumerate(raw[5:], 5) if b >= 128), "none")
+        raise RuntimeError(
+            f"Unexpected reply to {code:02x}: {len(raw)} bytes, "
+            f"start={raw[:10].hex()}, end={raw[-12:].hex()}, "
+            f"F7={raw.find(bytes([247]))}, first status={high}"
+        )
+    return frame[5:end]
+
+
+def name(raw):
+    if len(raw) != 12 or max(raw) >= len(CHARS):
+        raise ValueError("Invalid Akai name")
+    return "".join(CHARS[c] for c in raw).rstrip()
+
+
+def frames(header):
+    count = int.from_bytes(header[26:30], "little")
+    if not 0 < count <= MAX_PCM // 2:
+        raise ValueError("Sample length outside single SCSI transfer range")
+    return count
+
+
+class Sampler:
+    def __init__(self, bus, channel):
+        self.bus = bus
+        self.channel = channel
+
+    def send(self, code, payload):
+        self.bus.send(bytes([240, 71, self.channel, code, 72]) + payload + b"\xf7")
+
+    def request(self, code, payload=b"", expected=None):
+        self.send(code, payload)
+        reply = self.bus.receive()
+        prefix = bytes([240, 71, self.channel, expected or code + 1, 72])
+        return sysex_reply(reply, prefix, code)
+
+    def names(self):
+        raw = self.request(4)
+        if len(raw) < 2 or len(raw) != 2 + 12 * (raw[0] + 128 * raw[1]):
+            raise RuntimeError("Invalid S1000 list length")
+        return [name(raw[i:i + 12]) for i in range(2, len(raw), 12)]
+
+    def block(self, code, address):
+        raw = self.request(code, address)
+        payload = raw[len(address):]
+        if not raw.startswith(address) or len(payload) != 300 or max(payload) > 15:
+            raise RuntimeError(
+                f"Invalid block {code:02x}: address={raw[:len(address)].hex()} "
+                f"expected={address.hex()}, {len(payload)} nibbles (expected 300), "
+                f"max={max(payload, default=0):02x}"
+            )
+        return bytes(a | b << 4 for a, b in zip(payload[::2], payload[1::2]))
+
+    def download(self, index, selected):
+        address = number(index)
+        header = self.block(10, address)
+        if header[0] != 3 or name(header[3:15]) != selected:
+            raise ValueError("Sampler selection changed")
+        audio = self.read_audio(address, frames(header))
+        return {"data": base64.b64encode(header+audio).decode("ascii")}
+
+    def read_audio(self, address, count):
+        # Reissue RSPACK at absolute frame offsets. Verify 32 frames across
+        # each join, so the new request cannot silently skip or duplicate audio.
+        result = bytearray()
+        self.bus.mode("bulk")
+        while len(result) < count * 2:
+            done = len(result) // 2
+            overlap = min(done, 32)
+            start = done - overlap
+            length = min(count - start, 131072)
+            self.send(12, address + number(start,4) + number(length,4) + b"\x01\0")
+            chunk = self.bus.receive(length * 2)
+            if len(chunk) != length*2 or (overlap and result[-2*overlap:] != chunk[:2*overlap]):
+                raise RuntimeError(f"Inconsistent S1000 read near frame {done}")
+            result.extend(chunk[2*overlap:])
+        return bytes(result)
+
+
+def transaction(request, bus):
+    action = request.get("action")
+    if (action not in ("check", "list", "get") or request.get("kind") != "sample"
+            or request.get("channel") != 0 or
+            (action == "get" and not isinstance(request.get("name"),str))):
+        raise ValueError("Only sample reads on channel 0 are supported")
+    run(EXECUTOR, "-v")
+    run("systemctl", "is-active", "piscsi")
+    saved = disk()
+    if action == "check":
+        return {"ready": True}
+    try:
+        run("systemctl", "stop", "piscsi")
+        if run("systemctl", "show", "piscsi", "-p", "MainPID", "--value") != "0":
+            raise RuntimeError("PiSCSI still owns the adapter")
+        try:
+            bus.mode("midi")
+            sampler = Sampler(bus, 0)
+            names = sampler.names()
+            if action == "list":
+                return {"names": names}
+            if names.count(request["name"]) != 1:
+                raise ValueError("Refresh the sample list")
+            return sampler.download(names.index(request["name"]), request["name"])
+        finally:
+            bus.mode("normal")
+    finally:
+        try:
+            restore(saved)
+        except Exception as error:
+            raise RuntimeError(f"Check PiSCSI disk ID 5 immediately: {error}") from error
+
+
+def main():
+    import fcntl
+
+    os.environ["PATH"] = "/usr/local/bin:/usr/bin:/bin:/usr/sbin"
+    request = json.loads(sys.stdin.buffer.read(2048))
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    with open("/run/akaisds-s1000.lock", "a") as lock, tempfile.TemporaryDirectory() as folder:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        result = transaction(request, Bus(folder))
+    print(json.dumps(result))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        sys.exit(str(error))

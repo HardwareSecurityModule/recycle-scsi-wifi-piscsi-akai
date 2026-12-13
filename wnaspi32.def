@@ -1,0 +1,6 @@
+LIBRARY WNASPI32
+EXPORTS
+    GetASPI32SupportInfo=GetASPI32SupportInfo@0
+    SendASPI32Command
+    GetASPI32DLLVersion=GetASPI32DLLVersion@0
+

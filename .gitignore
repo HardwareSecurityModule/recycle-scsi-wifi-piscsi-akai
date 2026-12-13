@@ -1,0 +1,13 @@
+.tools/
+build/
+.zig-cache/
+*.log
+*.exe
+*.dll
+__pycache__/
+dist/
+*.rcp
+*.result.json
+*.wav
+*.hds
+*.zip
