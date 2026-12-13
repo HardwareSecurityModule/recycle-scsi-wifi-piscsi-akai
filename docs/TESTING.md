@@ -16,11 +16,11 @@
 3. Run **Check Pi**. This checks the restricted login, installed profile and disk. Click **Launch ReCycle**. Inside ReCycle select **AKAI S3000XL via SCSI** for either model, virtual bus, ID 6. A green Verify tick only confirms the virtual adapter.
 4. Choose **Receive**. This is the first real hardware check. Compare the list with sampler RAM. Record the device identification and count in the launcher before selecting a sound. If identification fails, report the INQUIRY text. Do not switch profiles to bypass the check.
 5. Receive one short sound. Allow up to three minutes. Compare its length, sample rate, beginning, end and playback at low volume. Packet checksums alone cannot confirm correct pitch or waveform. Confirm the original disk is available afterward. Do not attempt Transmit.
-6. On error, record the launcher message. Wait for disk activity to finish and check the original disk before doing anything else. If disk restoration failed, stop and follow [SECURITY.md](SECURITY.md). To return to an S1000, reconnect the correct hardware with equipment powered down, then select S1000, choose permissions and run Set up Pi again.
+6. On error, record the launcher message. Wait for disk activity to finish and check the original disk before doing anything else. If disk restoration failed, stop and follow [SECURITY.md](../SECURITY.md). To return to an S1000, reconnect the correct hardware with equipment powered down, then select S1000, choose permissions and run Set up Pi again.
 
 ## Report back
 
-Copy this into a [GitHub issue](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-S1000/issues) or your group reply.
+Copy this into a [GitHub issue](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-akai/issues) or your group reply.
 
 - Model and OS version, Pi board, PiSCSI and s2pexec versions
 - Check Pi result and INQUIRY text

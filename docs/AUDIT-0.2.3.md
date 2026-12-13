@@ -8,7 +8,7 @@
 
 ### 1. High · A lost reply can leave RAM and disk state unknown
 
-[send.py](send.py#L78) waits up to 600 seconds for the local SSH process. [pi_create.py](pi_create.py#L142) ignores SIGHUP, holds a Pi-side lock and stops disk emulation. A local timeout or broken connection cannot establish whether the Pi finished, partially wrote RAM, or restarted emulation. [review.py](review.py#L48) reports a generic failure. There is no durable remote completion record. Multiple client workers can also overwrite the same last-transfer status, even though the Pi lock prevents simultaneous bus operations.
+[send.py](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-akai/blob/cfe31b43f9dbc1975fa9729a58115933dbe27f89/send.py#L78) waits up to 600 seconds for the local SSH process. [pi_create.py](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-akai/blob/cfe31b43f9dbc1975fa9729a58115933dbe27f89/pi_create.py#L142) ignores SIGHUP, holds a Pi-side lock and stops disk emulation. A local timeout or broken connection cannot establish whether the Pi finished, partially wrote RAM, or restarted emulation. [review.py](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-akai/blob/cfe31b43f9dbc1975fa9729a58115933dbe27f89/review.py#L48) reports a generic failure. There is no durable remote completion record. Multiple client workers can also overwrite the same last-transfer status, even though the Pi lock prevents simultaneous bus operations.
 
 **Evidence**  A simulated SSH timeout produced a generic transfer failure. Four simulated writer exceptions during service stop, upload, normal-mode reset and restart all reached the restoration code. Attempting restoration cannot guarantee it succeeds. A power failure or forcibly killed process could bypass cleanup entirely. No live interruption was performed.
 
@@ -18,7 +18,7 @@
 
 ### 2. High · An interrupted upgrade can prevent recovery through setup
 
-[provision.py](provision.py#L83) requires a complete matching installation on entry. It removes the authorized key before replacing managed files and writes the manifest last. Removal similarly deletes the account before all files are gone. A failure between steps can leave neither a usable installation nor an accepted starting state.
+[provision.py](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-akai/blob/cfe31b43f9dbc1975fa9729a58115933dbe27f89/provision.py#L83) requires a complete matching installation on entry. It removes the authorized key before replacing managed files and writes the manifest last. Removal similarly deletes the account before all files are gone. A failure between steps can leave neither a usable installation nor an accepted starting state.
 
 **Reproduced**  In a temporary directory with account management, privilege checks and system commands mocked, a simulated failure on the first file replacement left authorized_keys missing. A second setup attempt failed checking that file. The real Pi was unchanged.
 
@@ -32,19 +32,19 @@ The dedicated recycle account had only the reader and creator grants, with no co
 
 ### 4. Medium · Successful writes can leave stale status
 
-[review.py](review.py#L61) publishes the common status file before writing the per-transfer result. In a synthetic successful send with the final status write denied, the last message stayed at Sending, no new result JSON was saved and one error dialog appeared. A separate run with a previous result file demonstrated that old content can remain. Real captures normally have unique names.
+[review.py](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-akai/blob/cfe31b43f9dbc1975fa9729a58115933dbe27f89/review.py#L61) publishes the common status file before writing the per-transfer result. In a synthetic successful send with the final status write denied, the last message stayed at Sending, no new result JSON was saved and one error dialog appeared. A separate run with a previous result file demonstrated that old content can remain. Real captures normally have unique names.
 
 **Action**  Record the individual outcome first and update the summary independently. Show operation ID, timestamp and stale status. Distinguish a failed local save from a failed sampler transfer. Do not repeat a send solely because the report failed.
 
 ### 5. Medium · Local settings can misrepresent an active session
 
-[Launcher.cs](Launcher.cs#L153) sets Transmit in the child environment at launch. The checkbox can change while ReCycle is running. Clearing it does not revoke the current process's ability to transmit. Verification and logging, by contrast, use live marker files. [Setup.cs](Setup.cs#L32) also only creates a shortcut if missing, so a normal upgrade can reopen an older build.
+[Launcher.cs](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-akai/blob/cfe31b43f9dbc1975fa9729a58115933dbe27f89/Launcher.cs#L153) sets Transmit in the child environment at launch. The checkbox can change while ReCycle is running. Clearing it does not revoke the current process's ability to transmit. Verification and logging, by contrast, use live marker files. [Setup.cs](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-akai/blob/cfe31b43f9dbc1975fa9729a58115933dbe27f89/Setup.cs#L32) also only creates a shortcut if missing, so a normal upgrade can reopen an older build.
 
 **Action**  Show the active session permissions separately, disable launch-only switches during that session or label them for next launch, and update shortcuts owned by the installer. Verify the installed version and restart ReCycle when changing modes. To revoke the managed writer on the Pi, run setup again with Transmit disabled.
 
 ### 6. Medium · Distribution, key recovery and retained audio
 
-The Windows alpha is unsigned. A local checksum detects file differences but cannot authenticate an untrusted download. [admin.py](admin.py#L35) uses one unattended key across configured hosts. The installer compares the authorized public key during removal, so losing the local key can require administrator recovery. The Windows account, Administrators and SYSTEM have access to the private key. The installed package retains local audio captures even when activity logging is off. Logs and captures have no retention ceiling.
+The Windows alpha is unsigned. A local checksum detects file differences but cannot authenticate an untrusted download. [admin.py](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-akai/blob/cfe31b43f9dbc1975fa9729a58115933dbe27f89/admin.py#L35) uses one unattended key across configured hosts. The installer compares the authorized public key during removal, so losing the local key can require administrator recovery. The Windows account, Administrators and SYSTEM have access to the private key. The installed package retains local audio captures even when activity logging is off. Logs and captures have no retention ceiling.
 
 **Action**  Sign releases, publish authenticated checksums and review runtime notices. Provide per-host credentials, rotation and documented administrative revocation. Offer a capture retention setting and bounded log rotation. Never publish a working session directory.
 

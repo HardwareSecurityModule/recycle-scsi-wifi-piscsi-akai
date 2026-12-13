@@ -5,7 +5,8 @@ import re
 import time
 
 base = Path(__file__).resolve().parent
-folder = base/("session" if (base/"session").is_dir() else "build")
+# Keep developer captures and pending receipts in the repository's build directory.
+folder = base.parents[1]/"build" if base.name=="bridge" and base.parent.name=="src" else base/"session"
 
 
 def enabled():

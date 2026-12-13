@@ -1,6 +1,6 @@
 // Replay ReCycle's observed Receive sequence through the real x86 DLL.
 #define main offline_main
-#include "test.c"
+#include "../tests/test.c"
 #undef main
 #include <stdlib.h>
 

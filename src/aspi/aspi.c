@@ -92,11 +92,16 @@ static SRWLOCK akai_lock = SRWLOCK_INIT;
 static BYTE mode, pending[8+16383*12];
 static DWORD available, pcm_offset, pcm_left;
 static const BYTE sine[]={
-#include "build/sine.inc"
+#include "sine.inc"
 };
 _Static_assert(sizeof sine==512,"Expected 256 mono frames");
 static const BYTE sine_name[12]={29,19,24,15,10,10,10,10,10,10,10,10};
 
+#ifdef RECYCLE_SOURCE_TREE
+#define BRIDGE_DIR L"\\..\\src\\bridge\\"
+#else
+#define BRIDGE_DIR L"\\..\\"
+#endif
 #include "reader.h"
 static DWORD septets(const BYTE *p) {
     return p[0] | (p[1]<<7) | (p[2]<<14) | (p[3]<<21);

@@ -28,8 +28,9 @@ static BOOL fetch(const BYTE *name,BYTE **out,DWORD *size) {
     n=GetModuleFileNameW(NULL,script,MAX_PATH);
     if (!n || n>=MAX_PATH) return FALSE;
     WCHAR *slash=wcsrchr(script,L'\\');
-    if (!slash || slash-script>MAX_PATH-22) return FALSE;
-    wcscpy(slash,L"\\..\\receive.py");
+    static const WCHAR relative[]=BRIDGE_DIR L"receive.py";
+    if (!slash || (size_t)(slash-script)+sizeof(relative)/sizeof(WCHAR)>MAX_PATH) return FALSE;
+    wcscpy(slash,relative);
     if (name) {
         for (unsigned i=0;i<12;i++) {
             key[i*2]=L"0123456789ABCDEF"[name[i]>>4];

@@ -1,6 +1,6 @@
 param([string]$Install = "C:\ReCycle", [string]$Pi, [switch]$Capture, [switch]$Send)
 $ErrorActionPreference='Stop'
-$dir=Join-Path $PSScriptRoot 'build'
+$dir=Join-Path (Split-Path -Parent $PSScriptRoot) 'build'
 if (!(Test-Path "$dir\wnaspi32.dll")) { throw "Run build.ps1 first" }
 if (Get-Process -Name ReCycle -ErrorAction SilentlyContinue) { throw "Close ReCycle before launching the diagnostic copy." }
 Copy-Item -LiteralPath "$Install\ReCycle.exe" -Destination "$dir\ReCycle.exe"

@@ -20,8 +20,9 @@ static BOOL review_recording(void) {
     n=GetModuleFileNameW(NULL,script,MAX_PATH);
     if (!n || n>=MAX_PATH-20) return FALSE;
     WCHAR *base=wcsrchr(script,L'\\');
-    if (!base) return FALSE;
-    wcscpy(base,L"\\..\\review.py");
+    static const WCHAR relative[]=BRIDGE_DIR L"review.py";
+    if (!base || (size_t)(base-script)+sizeof(relative)/sizeof(WCHAR)>MAX_PATH) return FALSE;
+    wcscpy(base,relative);
     swprintf(cmd,4*MAX_PATH,L"\"%ls\" -I \"%ls\" \"%ls\"",python,script,recording);
     STARTUPINFOW si={0};
     PROCESS_INFORMATION pi={0};

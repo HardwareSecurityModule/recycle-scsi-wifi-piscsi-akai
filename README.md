@@ -1,10 +1,14 @@
 # ReCycle-PiSCSI
 
-**[Official PiSCSI repository on GitHub](https://github.com/PiSCSI/piscsi)** · [Windows prerelease](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-S1000/releases) · [Setup guide](START.txt) · [Security](SECURITY.md)
+**[Official PiSCSI repository on GitHub](https://github.com/PiSCSI/piscsi)** · [Windows prerelease](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-akai/releases) · [Setup guide](docs/START.txt) · [Security](SECURITY.md)
 
-**[S2000 and S3000XL community test guide](TESTING.md)** - 0.3.0 adds two untested, receive-only profiles for short mono samples up to 8,192 frames. Select your physical model before Pi setup. Original S3000 excluded. [Previous S1000 release](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-S1000/releases/tag/v0.2.4-alpha).
+**[S2000 and S3000XL community test guide](docs/TESTING.md)** - 0.3.0 adds two untested, receive-only profiles for short mono samples up to 8,192 frames. Select your physical model before Pi setup. Original S3000 excluded. [Previous S1000 release](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-akai/releases/tag/v0.2.4-alpha).
 
-## S1000
+## Planned sampler support
+
+The [sampler backlog](docs/BACKLOG.md) covers ReCycle's SCSI targets and their MIDI requirements. The **E-mu ESI-2000** is next for hardware investigation. No E-mu profile is available in the current release.
+
+## How it works
 
 Send samples and sliced loops from ReCycle 2.0 on Windows to a real Akai S1000 over Wi-Fi. Receive samples back into ReCycle, or turn a sliced loop into a playable Akai program with a separate keyboard assignment for each slice.
 
@@ -17,7 +21,7 @@ The launcher runs a separate copy of your installed ReCycle executable with a 32
 > [!WARNING]
 > **0.3.0 is an experimental Windows x64 prerelease.** Back up the sampler and disk. Live transfers pause PiSCSI disk emulation. Keep the Akai idle in normal MIDI mode, with no disk or MIDI activity. Transmit is enabled by default and creates new RAM items without a second confirmation. It never saves them to disk. An interrupted transfer may leave partial items.
 
-## Tested configuration
+## Tested S1000 configuration
 
 | Component | Requirements |
 | --- | --- |
@@ -26,9 +30,9 @@ The launcher runs a separate copy of your installed ReCycle executable with a 32
 | SCSI | S1000 ID 6, LUN 0, SysEx channel 0, Pi initiator ID 7, one 512-byte sector hard disk on ID 5 |
 | Audio | Mono, up to 447,429 frames per sample. Use new names and no template. Stereo and other sampler models are untested. |
 
-## First transfer
+## First S1000 transfer
 
-1. Download the Windows ZIP and checksum from [Releases](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-S1000/releases). Compare the SHA-256 with `Get-FileHash`, extract the complete archive and run **Setup.exe**. The build is unsigned. Python is included.
+1. Download the Windows ZIP and checksum from [Releases](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-akai/releases). Compare the SHA-256 with `Get-FileHash`, extract the complete archive and run **Setup.exe**. The build is unsigned. Python is included.
 2. Close ReCycle. Open **ReCycle-PiSCSI Alpha 0.3**, locate your original ReCycle.exe and enter the Pi administrator address, for example `pi@piscsi.local`. For a hardware-free trial choose **Offline simulator**.
 3. Choose **Set up Pi** and verify the SSH fingerprint. Clear **Enable Transmit** before setup for receive-only permission. Setup uses sudo to provision a restricted account. **Upgrading from 0.2.3 requires this step** and replaces the shared login key. Use the same hostname for future connections.
 4. Select **Check Pi**, then **Launch ReCycle**. In Sampler Settings choose **AKAI S3000XL via SCSI**, the PiSCSI virtual bus and **ID 6**. Verify tests the virtual adapter. **Receive** reads the real sampler.
@@ -40,7 +44,21 @@ The launcher runs a separate copy of your installed ReCycle executable with a 32
 
 If the connection drops, **do not resend**. Check Pi looks for a matching receipt and original disk. If it cannot confirm the operation, inspect RAM and disk ID 5 before acknowledging an unknown outcome. See [Recovery and migration](SECURITY.md). The earlier long-sample mismatch above the current size limit remains unresolved.
 
-Earlier hardware tests confirmed mono transfers in both directions and four slices mapped to MIDI notes 36–39. See [hardware notes and developer workflow](DEVELOPMENT.md), [0.2.3 audit](AUDIT-0.2.3.md) and [release notes](CHANGELOG.md). Interrupted transfers are simulated in tests.
+Earlier hardware tests confirmed mono transfers in both directions and four slices mapped to MIDI notes 36–39. See [hardware notes and developer workflow](docs/DEVELOPMENT.md), [0.2.3 audit](docs/AUDIT-0.2.3.md) and [release notes](CHANGELOG.md). Interrupted transfers are simulated in tests.
+
+## Repository layout
+
+| Directory | Contents |
+| --- | --- |
+| [src/aspi](src/aspi/) | 32-bit ASPI adapter and ReCycle command handling in C |
+| [src/bridge](src/bridge/) | Python clients, SSH transport and Pi helpers |
+| [src/launcher](src/launcher/) | Windows launcher in C# |
+| [installer](installer/) | Windows setup and Pi configuration entry point |
+| [scripts](scripts/) | Build, test, package and developer launch commands |
+| [tests](tests/) | Offline ASPI and Python tests |
+| [tools](tools/) | Live SCSI probe and legacy permission maintenance |
+| [docs](docs/) | [Quick start](docs/START.txt), [community testing](docs/TESTING.md), [development](docs/DEVELOPMENT.md), [backlog](docs/BACKLOG.md) and audit notes |
+| [licenses](licenses/) | Third-party license notices |
 
 ## Build on Windows x64
 
@@ -48,7 +66,7 @@ Use Windows PowerShell, the .NET Framework compiler, Git and uv. Run from the pr
 
 ```powershell
 uv pip install --target .tools ziglang==0.13.0
-uv run --no-project --python 3.12 python -B package_alpha.py
+uv run --no-project --python 3.12 python -B scripts/package_alpha.py
 ```
 
 The packager expects the uv-managed Windows CPython layout, including zlib1.dll. It runs offline Python tests, builds and tests the x86 DLL with a synthetic SINE, checks the temporary Windows installation and produces the ZIP and checksum in `dist`. No connected sampler is required to build.

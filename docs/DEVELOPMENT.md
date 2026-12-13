@@ -1,17 +1,29 @@
 # Development workflow and historical hardware notes
 
-See [README](README.md) for the current release. Earlier experiments below may describe superseded versions. Never upload your own recordings or diagnostic captures with bug reports.
+See [README](../README.md) for the current release. Earlier experiments below may describe superseded versions. Never upload your own recordings or diagnostic captures with bug reports.
+
+## Offline development
+
+Run these commands from the repository root on Windows x64 with uv and the .NET Framework compiler installed.
+
+~~~powershell
+uv run --no-project --python 3.12 python -B scripts/test.py
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
+uv run --no-project --python 3.12 python -B scripts/package_alpha.py
+~~~
+
+The first command discovers the Python tests. The second builds the x86 DLL, runs its offline tests and compiles the probe in `build/`. The last builds a fresh ZIP in dist with a synthetic tone and runs the installer self-test. The developer DLL resolves scripts under src/bridge. The packaged DLL resolves them beside the installed session folder. Keep the build outputs separate.
 
 ## Developer workflow for live receive
 
 1. The tested setup uses S1000 ID 6, LUN 0, SysEx channel 0, Pi initiator ID 7 and one ordinary 512-byte sector PiSCSI disk on ID 5. Use an initiator-capable adapter. Record the original image and capacity with scsictl -i 5 -c show. Use normal MIDI mode and keep the sampler idle during every request. Close other MIDI applications.
 2. On the Pi, use the existing PiSCSI service with scsictl and SCSI2Pi 6.3 s2pexec in /usr/local/bin. The developer workflow needs Windows OpenSSH, uv and Python 3.12. Set up the dedicated account with the installer below. Running the reader installer revokes managed write permission. Any holder of the bridge key can interrupt emulation and read samples. The existing AKAISDS helper and its permissions are independent.
-3. Close ReCycle before building or launching the isolated copy. In this project directory, run these PowerShell commands with the address of your Pi. Skip the first command only if the 0.2.4 bridge is already provisioned.
+3. Close ReCycle before building or launching the isolated copy. In this project directory, run these PowerShell commands with the address of your Pi. Skip the first command only if the S1000 bridge (0.2.4 or later) is already provisioned.
 
 ~~~powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-reader.ps1 -Pi pi@piscsi.local
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\run.ps1 -Pi pi@piscsi.local
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-reader.ps1 -Pi pi@piscsi.local
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\run.ps1 -Pi pi@piscsi.local
 ~~~
 
 4. Dismiss Open Sound File. Choose AKAI S3000XL via SCSI, bus ReCycle trace [PiSCSI virtual], ID 6. Verify checks the virtual identity locally. Choose Sampler > Receive to request a fresh catalog, then select a sample. Allow several seconds for each read. ReCycle may pause during SSH. Do not access the disk while a transfer is running.
@@ -23,13 +35,13 @@ Omit -Pi from run.ps1 for offline mode. The original executable and system direc
 The default live launch above remains read-only. The writer installer provisions both helpers and grants the recycle account permission to run the RAM creator. Use it once, then launch with the second command. The launcher warning applies to every Transmit in the session.
 
 ~~~powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-create.ps1 -Pi pi@piscsi.local
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\run.ps1 -Pi pi@piscsi.local -Send
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-create.ps1 -Pi pi@piscsi.local
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\run.ps1 -Pi pi@piscsi.local -Send
 ~~~
 
 Use Transmit As One Sample, mono, no template, and an unused name. ReCycle adds a numeric suffix to the sample. Its transfer completes locally first. The bridge submits the completed transfer automatically. Keep the Akai idle and backed up. Wait for Sent or Verified in the launcher before another operation. No acknowledgement from ReCycle alone proves a physical write. The sampler can be left with a partial item on failure. Inspect RAM before retrying. No automatic retry, deletion or disk save is performed.
 
--Capture instead of -Send records only to the PC. Both options retain local audio in ignored build/transmit-*.rcp files. Inspect a completed file using Python 3.12 and send.py with the file path as its only argument. The optional --create user@host CLI argument explicitly sends the capture without the GUI prompt. Do not use it on an unreviewed file.
+-Capture instead of -Send records only to the PC. Both options retain local audio in ignored build/transmit-*.rcp files. Inspect a completed file using Python 3.12 and src/bridge/send.py with the file path as its only argument. The optional --create user@host CLI argument explicitly sends the capture without the GUI prompt. Do not use it on an unreviewed file.
 
 The desktop decodes full XL SDATA, raw sample chunks, PDATA and KDATA into new S1000 items. The Pi chooses new destinations from fresh catalogs, refuses duplicate names and selects an unused MIDI program number. Optional audio verification compares PCM, playback range and rate. It defaults off. Program name/number, group count, note ranges and zone assignments are always checked. It does not compare every synthesis parameter. Stereo, templates and other profiles have not been tested on hardware. Program templates are not listed.
 
@@ -43,7 +55,7 @@ If communication fails, wait for cleanup and check normal MIDI mode, systemctl i
 
 ## Tests and hardware findings
 
-build.ps1 uses project-local Zig and runs the offline x86 tests. The ignored build/SINE.wav is optional. Without the verified capture the build generates a test tone. Run Python tests with uv run --no-project --python 3.12 python -m unittest test_reader. To replay ReCycle's receive sequence on idle hardware using the x86 test client, set RECYCLE_PI to the SSH destination and RECYCLE_PYTHON to the full Python 3.12 executable path, then run .\build\probe.exe SINE STAB1 with those sample names resident. The SINE comparison requires the verified local WAV. Probe and ReCycle entries share build/aspi.log and have distinct process IDs.
+build.ps1 uses project-local Zig and runs the offline x86 tests. The ignored build/SINE.wav is optional. Without the verified capture the build generates a test tone. Run Python tests with uv run --no-project --python 3.12 python -B scripts/test.py. To replay ReCycle's receive sequence on idle hardware using the x86 test client, set RECYCLE_PI to the SSH destination and RECYCLE_PYTHON to the full Python 3.12 executable path, then run .\build\probe.exe SINE STAB1 with those sample names resident. The SINE comparison requires the verified local WAV. Probe and ReCycle entries share build/aspi.log and have distinct process IDs.
 
 13 December 2026: the x86 probe read seven resident samples through the live DLL. SINE (256 frames) matched all 512 reference bytes. STAB1 returned 103808 frames (207616 bytes, FNV-1a e8075148). The Pi service was active again with the original disk on ID 5. The following sections describe earlier offline tests.
 ## Observed on Windows, 13 December 2026

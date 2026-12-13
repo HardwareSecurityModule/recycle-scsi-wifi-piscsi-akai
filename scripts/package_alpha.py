@@ -8,7 +8,7 @@ import sys
 import tempfile
 import zipfile
 
-root=Path(__file__).resolve().parent
+root=Path(__file__).resolve().parents[1]
 dist=root/"dist"
 windows=Path(os.environ["SystemRoot"])
 ps=windows/"System32/WindowsPowerShell/v1.0/powershell.exe"
@@ -42,16 +42,23 @@ def build(work):
     payload=package/"payload"
     session=payload/"session"
     session.mkdir(parents=True)
-    for f in ("aspi.c","test.c","probe.c","reader.h","transmit.h","wnaspi32.def","build.ps1"):
-        shutil.copyfile(root/f,work/f)
-    run(ps,"-NoProfile","-ExecutionPolicy","Bypass","-File",work/"build.ps1","-Compiler",zig,cwd=work)
+    run(ps,"-NoProfile","-ExecutionPolicy","Bypass","-File",root/"scripts/build.ps1",
+        "-Compiler",zig,"-PackageOutput",work/"build")
     shutil.copyfile(work/"build/wnaspi32.dll",session/"wnaspi32.dll")
     for f in ("receive.py","send.py","review.py","pi_reader.py","pi_create.py","transport.py",
-              "admin.py","activity.py","gateway.py","provision.py","bridge.ps1","legacy_rules.py","SECURITY.md","START.txt"):
-        shutil.copyfile(root/f,payload/f)
-    for target,source in ((payload/"ReCycle-PiSCSI.exe","Launcher.cs"),(package/"Setup.exe","Setup.cs")):
+              "admin.py","activity.py","gateway.py","provision.py"):
+        shutil.copyfile(root/"src/bridge"/f,payload/f)
+    for source in ("installer/bridge.ps1","tools/legacy_rules.py","docs/START.txt"):
+        shutil.copyfile(root/source,payload/Path(source).name)
+    # Source links are relative to the repository. Installed documents sit together.
+    security=(root/"SECURITY.md").read_text(encoding="utf8")
+    (payload/"SECURITY.md").write_text(security.replace("](docs/","](").replace("](tools/","]("),encoding="utf8")
+    guide=(root/"docs/TESTING.md").read_text(encoding="utf8").replace("](../SECURITY.md)","](SECURITY.md)")
+    (payload/"TESTING.md").write_text(guide,encoding="utf8")
+    (package/"TESTING.md").write_text(guide.replace("](SECURITY.md)","](payload/SECURITY.md)"),encoding="utf8")
+    for target,source in ((payload/"ReCycle-PiSCSI.exe","src/launcher/Launcher.cs"),(package/"Setup.exe","installer/Setup.cs")):
         run(csc,"/nologo","/optimize+","/platform:x64","/target:winexe","/codepage:65001","/out:"+str(target),root/source)
-    for doc in ("LICENSE","NOTICE","TESTING.md"):
+    for doc in ("LICENSE","NOTICE"):
         shutil.copyfile(root/doc,payload/doc)
     (payload/"licenses").mkdir()
     for license_name in ("ZLIB.txt","LIBFFI.txt","MINGW.txt","ZIG.txt"):
@@ -63,8 +70,8 @@ def build(work):
     run(ps,"-NoProfile","-Command",
         "$ErrorActionPreference='Stop';Get-ChildItem *.ps1 | ForEach-Object { [void][scriptblock]::Create((Get-Content $_.FullName -Raw)) }",cwd=payload)
     run(package/"Setup.exe","--self-test",cwd=package)
-    shutil.copyfile(root/"START.txt",package/"START.txt")
-    for doc in ("LICENSE","NOTICE","TESTING.md"):
+    shutil.copyfile(payload/"START.txt",package/"START.txt")
+    for doc in ("LICENSE","NOTICE"):
         shutil.copyfile(root/doc,package/doc)
     archive=work/(version+".zip")
     with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED) as z:
@@ -83,7 +90,7 @@ def build(work):
 if __name__=="__main__":
     if sys.version_info[:2]!=(3,12) or sys.maxsize<2**32 or not zig.exists():
         sys.exit("Use Windows x64 Python 3.12 and set up Zig 0.13 in .tools first.")
-    run(sys.executable,"-B","-m","unittest","test_reader","test_send","test_security","test_recovery","test_models")
+    run(sys.executable,"-B",root/"scripts/test.py")
     dist.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dist) as d:
         build(Path(d))

@@ -1,4 +1,4 @@
-# Security and migration for the private 0.2 alpha
+# Security and migration for the ReCycle-PiSCSI
 
 ## Access model
 
@@ -12,7 +12,7 @@ The reader can pause disk emulation and read RAM. Optional creation access can i
 
 ## 0.3.0 community test
 
-The Pi reader is configured for one model at setup. For S2000 or S3000XL, setup removes the managed creator and its sudo rule. The reader checks SCSI INQUIRY before Akai mode commands on each experimental read. Device identification can be inaccurate. The S1000 path assumes the correct device at ID 6. Always select the real model and confirm the SCSI configuration before setup. See [TESTING.md](TESTING.md) for limits and switching back.
+The Pi reader is configured for one model at setup. For S2000 or S3000XL, setup removes the managed creator and its sudo rule. The reader checks SCSI INQUIRY before Akai mode commands on each experimental read. Device identification can be inaccurate. The S1000 path assumes the correct device at ID 6. Always select the real model and confirm the SCSI configuration before setup. See [TESTING.md](docs/TESTING.md) for limits and switching back.
 
 ## Upgrading from 0.1 or 0.2.x
 
@@ -44,6 +44,6 @@ If the managed setup was interrupted, repeat the **same operation** with the ori
 
 ### Previous administrator grants
 
-Review `sudo -l` as the original administrator. If the 0.1 commands are no longer needed, the optional [legacy rule maintenance script](legacy_rules.py) can check, disable or restore just the two exact legacy ReCycle rules. Copy the reviewed script to the Pi and use `sudo python3 -I legacy_rules.py check` first. Use `disable` only after confirming none of your clients depend on them. The script archives matching rules under /var/lib and refuses changed rules or competing copies. Use `restore` to reverse this. It never changes the AkaiSDS rule or the administrator's normal sudo access.
+Review `sudo -l` as the original administrator. If the 0.1 commands are no longer needed, the optional [legacy rule maintenance script](tools/legacy_rules.py) can check, disable or restore just the two exact legacy ReCycle rules. Copy the reviewed script to the Pi and use `sudo python3 -I legacy_rules.py check` first. Use `disable` only after confirming none of your clients depend on them. The script archives matching rules under /var/lib and refuses changed rules or competing copies. Use `restore` to reverse this. It never changes the AkaiSDS rule or the administrator's normal sudo access.
 
 Report security concerns privately to the repository owner. Keep keys, audio captures, Pi addresses, full logs and disk images out of public issues.

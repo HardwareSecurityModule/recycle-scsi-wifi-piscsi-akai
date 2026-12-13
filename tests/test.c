@@ -5,7 +5,7 @@
 typedef DWORD (__cdecl *send_fn)(BYTE *);
 typedef DWORD (WINAPI *info_fn)(void);
 static const BYTE expected[]={
-#include "build/sine.inc"
+#include "sine.inc"
 };
 static DWORD transfer(send_fn send,BYTE *p,BYTE op,DWORD size,BYTE bulk) {
     p[3]=op==12 ? 0x54 : 0x4c;
