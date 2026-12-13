@@ -46,7 +46,7 @@ Privacy and removal
   Session captures (.rcp) include audio. Logs, results and captures stay
   under %LOCALAPPDATA%\ReCycle-PiSCSI\0.1.0-alpha\session. Do not share
   this folder. Delete unneeded captures after closing ReCycle.
-  Remove helpers checks both Pi files and sudo rules against this build
+  "Uninstall PiSCSI bridge" checks both Pi files and sudo rules against this build
   before deleting them, including matching pre-existing installations.
   It leaves SSH keys intact. Only use it if no other client needs them.
   To uninstall Windows files, close both apps, keep any wanted captures,

@@ -68,9 +68,9 @@ class Bridge : Form {
         send.CheckedChanged+=delegate {ResetStatus();};
         host.TextChanged+=delegate {ResetStatus();};
         Caption(24,398,540,53,"Keep the Akai idle in normal MIDI mode. Transfers pause disk emulation.\nBack up RAM and disk first. Maximum 447,429 frames per sample.");
-        remove=ActionButton(26,471,154,"Remove helpers",async delegate {await Run("Remove");});
-        ActionButton(190,471,112,"Quick start",delegate {Process.Start(Path.Combine(Environment.SystemDirectory,"notepad.exe"),"\""+At("START.txt")+"\"");});
-        launch=ActionButton(317,471,245,"Launch ReCycle",async delegate {await Run("Launch");});
+        remove=ActionButton(26,471,198,"Uninstall PiSCSI bridge",async delegate {await Run("Remove");});
+        ActionButton(234,471,108,"Quick start",delegate {Process.Start(Path.Combine(Environment.SystemDirectory,"notepad.exe"),"\""+At("START.txt")+"\"");});
+        launch=ActionButton(354,471,208,"Launch ReCycle",async delegate {await Run("Launch");});
         launch.BackColor=accent; launch.ForeColor=Color.White; launch.FlatAppearance.BorderSize=0;
         Caption(24,516,538,25,"In ReCycle select AKAI S3000XL via SCSI, virtual bus, ID 6.").ForeColor=accent;
         FormClosing+=delegate(object o,FormClosingEventArgs e){if(busy)e.Cancel=true;};
