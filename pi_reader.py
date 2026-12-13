@@ -55,10 +55,33 @@ def restore(saved):
 
 
 class Bus:
-    def __init__(self, folder):
+    def __init__(self, folder, trace=False):
         self.path = Path(folder) / "data"
+        self.trace = trace
+        self.seq = 0
 
     def command(self, cdb, *, read=0, data=None):
+        if not self.trace:
+            return self._command(cdb, read=read, data=data)
+        self.seq += 1
+        start = time.monotonic()
+        outcome = "failed"
+        try:
+            result = self._command(cdb, read=read, data=data)
+            outcome = "ok"
+            return result
+        finally:
+            # stderr travels over SSH separately from the JSON response.
+            # Only the command descriptor and byte counts leave this layer.
+            try:
+                print(f"RC-SCSI seq={self.seq} target=6:0 cdb=[{cdb.hex(' ')}] "
+                      f"read={read} write={len(data) if data else 0} "
+                      f"ms={(time.monotonic()-start)*1000:.1f} status={outcome}",
+                      file=sys.stderr, flush=True)
+            except OSError:
+                pass
+
+    def _command(self, cdb, *, read=0, data=None):
         args = [EXECUTOR, "-B", "7", "-i", "6:0", "-t", "15", "-c", cdb.hex()]
         if read:
             self.path.unlink(missing_ok=True)
@@ -276,10 +299,13 @@ def main():
     if len(raw)>2048:
         raise ValueError("Oversized request")
     request = json.loads(raw)
+    trace = request.pop("trace",False)
+    if type(trace) is not bool:
+        raise ValueError("Invalid trace option")
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
     with open("/run/akaisds-s1000.lock", "a") as lock, tempfile.TemporaryDirectory() as folder:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        result = transaction(request, Bus(folder))
+        result = transaction(request, Bus(folder,trace))
     print(json.dumps(result))
 
 

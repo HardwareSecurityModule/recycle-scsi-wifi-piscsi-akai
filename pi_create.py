@@ -22,11 +22,13 @@ def require(condition, message):
 
 
 def decode_job(job):
-    require(isinstance(job,dict) and set(job)=={"action","program","samples","groups"},
+    require(isinstance(job,dict) and set(job)-{"trace","verify_audio"}=={"action","program","samples","groups"},
             "Unexpected request fields")
     require(isinstance(job["samples"],list) and 1<=len(job["samples"])<=99
             and isinstance(job["groups"],list) and 1<=len(job["groups"])<=99,
             "Invalid samples or keygroups")
+    require(type(job.get("trace",False)) is bool and type(job.get("verify_audio",True)) is bool,
+            "Expected boolean transfer options")
     require(job["action"] == "create", "Only new RAM items supported")
     program = bytes.fromhex(job["program"])
     groups = [bytes.fromhex(k) for k in job["groups"]]
@@ -73,7 +75,7 @@ def write(s,fn,address,block):
     require(reply==b"\0",f"Block {fn:02x} rejected: {reply.hex()}")
 
 
-def upload(s,entries):
+def upload(s,entries,verify_audio=True):
     samples,program,groups=entries
     title=io.name(program[3:15])
     previous=s.names()
@@ -106,11 +108,12 @@ def upload(s,entries):
             part=pcm[pos:pos+16382]
             s.bus.command(b"\x0c\0"+len(part).to_bytes(3,"big")+b"\x80",data=part)
         s.bus.mode("midi")
-        actual=base64.b64decode(s.download(index,name)["data"])
-        s.bus.mode("midi")
-        require(actual[150:]==pcm,"PCM verification failed for "+name)
-        require(actual[26:38]==h[26:38] and actual[138:140]==h[138:140],"Playback header mismatch")
-        checked[name]=hashlib.sha256(pcm).hexdigest()
+        if verify_audio:
+            actual=base64.b64decode(s.download(index,name)["data"])
+            s.bus.mode("midi")
+            require(actual[150:]==pcm,"PCM verification failed for "+name)
+            require(actual[26:38]==h[26:38] and actual[138:140]==h[138:140],"Playback header mismatch")
+            checked[name]=hashlib.sha256(pcm).hexdigest()
         previous=after
     require(programs(s)==titles,"Program catalog changed")
     write(s,7,io.number(len(titles)),program)
@@ -126,7 +129,7 @@ def upload(s,entries):
         require(actual[3:5]==k[3:5] and all(actual[j:j+12]==k[j:j+12] for j in (34,58,82,106)),
                 "Keygroup readback mismatch")
     require(s.names()==previous,"Unexpected final sample catalog")
-    return dict(program=title,program_number=number,groups=len(groups),verified=checked)
+    return dict(program=title,program_number=number,groups=len(groups),verified=checked if verify_audio else None,created=list(samples))
 
 
 def main():
@@ -134,11 +137,12 @@ def main():
     os.environ["PATH"]="/usr/local/bin:/usr/bin:/bin:/usr/sbin"
     raw=sys.stdin.buffer.read(48000000)
     require(len(raw)<48000000,"Oversized request")
-    entries=decode_job(json.loads(raw))
+    job=json.loads(raw)
+    entries=decode_job(job)
     signal.signal(signal.SIGHUP,signal.SIG_IGN)
     with open("/run/akaisds-s1000.lock","a") as lock,tempfile.TemporaryDirectory() as folder:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        bus=io.Bus(folder)
+        bus=io.Bus(folder,job.get("trace",False))
         io.run(io.EXECUTOR,"-v")
         io.run("systemctl","is-active","piscsi")
         saved=io.disk()
@@ -147,7 +151,7 @@ def main():
             require(io.run("systemctl","show","piscsi","-p","MainPID","--value")=="0","Adapter busy")
             try:
                 bus.mode("midi")
-                result=upload(io.Sampler(bus,0),entries)
+                result=upload(io.Sampler(bus,0),entries,job.get("verify_audio",True))
             finally:
                 bus.mode("normal")
         finally:

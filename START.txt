@@ -1,4 +1,4 @@
-ReCycle-PiSCSI    /    0.2.2 private alpha
+ReCycle-PiSCSI    /    0.2.3 private alpha
 ==========================================
 
 Extract the whole ZIP, then run Setup.exe. No administrator rights on Windows
@@ -36,14 +36,26 @@ Transfers
   Use mono sounds up to 447,429 frames per sample. No stereo testing yet.
   Transmit writes to RAM immediately. Use a fresh name and no template. Select
   Transmit As One Sample for a single sound, or clear it for mapped slices.
-  Wait for the result. Only the separate Verified dialog
-  confirms the actual hardware write. No automatic disk save or rollback.
+  Keep the launcher open and wait for its result. Sent means the transfer
+  finished without audio readback. Verified includes an audio comparison.
+  Only errors pop up. There is no automatic disk save or rollback.
   A failure can leave partial items. Check RAM and disk ID 5 before retrying.
   If the disk does not return, stop using the sampler disk and check PiSCSI.
 
+Transfer options
+  Run Set up Pi once when upgrading older helpers to 0.2.3. Both options
+  below start off and are remembered. Set them before starting a transfer.
+  Verify audio after transfer reads each sample back and compares PCM,
+  playback range and sample rate. Program and keygroup checks always run.
+  Log activity records bridge events and SCSI command descriptors (CDBs),
+  byte counts and status. ASPI marks ReCycle commands. PI marks physical
+  commands, reported after each SSH operation. View log opens a snapshot
+  in Notepad. The log excludes audio payloads. Transmit captures still
+  contain audio regardless of this setting. Logs grow until removed.
+
 Privacy and removal
   Session captures (.rcp) include audio. Logs, results and captures stay
-  under %LOCALAPPDATA%\ReCycle-PiSCSI\0.2.2-alpha\session. Do not share
+  under %LOCALAPPDATA%\ReCycle-PiSCSI\0.2.3-alpha\session. Do not share
   this folder. Delete unneeded captures after closing ReCycle.
   Protect %LOCALAPPDATA%\ReCycle-PiSCSI\keys\bridge_ed25519. It has no
   passphrase. A key holder can pause the disk, read audio and, when granted,

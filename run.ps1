@@ -23,7 +23,7 @@ try {
     if ($Send) {
         $env:RECYCLE_REVIEW='1'
         $env:RECYCLE_CAPTURE='1'
-        Write-Host 'Transmit writes to RAM without asking again. Back up RAM and disk, keep the Akai idle and wait for verification.'
+        Write-Host 'Transmit writes to RAM without asking again. Back up RAM and disk, keep the Akai idle and wait for the result in the session folder.'
     }
     if ($Capture) {
         $env:RECYCLE_CAPTURE='1'

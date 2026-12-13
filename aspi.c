@@ -27,17 +27,21 @@ enum { OK=1, ERROR_SCSI=4, BAD_COMMAND=0x80, BAD_ADAPTER=0x81,
 enum { POST=1, RESIDUAL=4, DIR_IN=8, DIR_OUT=16, EVENT=64 };
 
 static void trace(const char *fmt, ...) {
-    char path[MAX_PATH], line[1024];
-    DWORD n = GetModuleFileNameA(NULL, path, MAX_PATH);
+    WCHAR path[MAX_PATH];
+    char line[1024];
+    DWORD n = GetModuleFileNameW(NULL,path,MAX_PATH);
     if (!n || n >= MAX_PATH) return;
-    char *base = strrchr(path, '\\');
-    if (!base || (size_t)(base-path)+sizeof("\\aspi.log") > MAX_PATH) return;
-    // A separate file for the smoke test keeps the real trace clean.
-    const char *log = lstrcmpiA(base+1,"test.exe")==0 ? "\\test.log" : "\\aspi.log";
-    strcpy(base,log);
+    WCHAR *base = wcsrchr(path,L'\\');
+    if (!base || (size_t)(base-path)+20 > MAX_PATH) return;
+    BOOL test=lstrcmpiW(base+1,L"test.exe")==0;
+    if(!test && lstrcmpiW(base+1,L"probe.exe")!=0) {
+        wcscpy(base,L"\\logging.enabled");
+        if(GetFileAttributesW(path)==INVALID_FILE_ATTRIBUTES) return;
+    }
+    wcscpy(base,test ? L"\\test.log" : L"\\aspi.log");
     SYSTEMTIME t;
     GetLocalTime(&t);
-    int start = snprintf(line,sizeof line,"%04u-%02u-%02u %02u:%02u:%02u.%03u pid=%lu tid=%lu ",
+    int start = snprintf(line,sizeof line,"%04u-%02u-%02u %02u:%02u:%02u.%03u ASPI pid=%lu tid=%lu ",
         t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond,t.wMilliseconds,
         GetCurrentProcessId(),GetCurrentThreadId());
     va_list args;
@@ -46,7 +50,7 @@ static void trace(const char *fmt, ...) {
     va_end(args);
     if (len < 0 || start+len >= (int)sizeof(line)-2) return;
     memcpy(line+start+len,"\r\n",2);
-    HANDLE file = CreateFileA(path,FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE,
+    HANDLE file = CreateFileW(path,FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE,
                              NULL,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);
     if (file != INVALID_HANDLE_VALUE) {
         DWORD written;
@@ -234,17 +238,14 @@ DWORD __cdecl SendASPI32Command(Header *h) {
         p[10]=(status==OK) ? 3 : 0x7f;
     } else if (h->command==2) {
         Request *r=(Request *)h;
-        char cdb[48], preview[96]="";
+        char cdb[48];
         hex(cdb,r->cdb,r->cdb_length<=16 ? r->cdb_length : 0);
         DWORD length=r->length;
-        // Only trace short control payloads, never bulk sample data.
-        if ((h->flags & (DIR_IN|DIR_OUT))==DIR_OUT && r->data && length && !r->cdb[5])
-            hex(preview,r->data,length<32 ? length : 32);
         r->host_status=r->target_status=0;
         status=execute(r);
         if (status==ERROR_SCSI) r->target_status=2;
-        trace("EXEC id=%u:%u flags=%02X bytes=%lu cdb=[%s] DIR_OUT=[%s] status=%02X",
-              r->target,r->lun,h->flags,length,cdb,preview,status);
+        trace("EXEC id=%u:%u flags=%02X bytes=%lu cdb=[%s] status=%02X",
+              r->target,r->lun,h->flags,length,cdb,status);
         h->status=status;
         if (r->notify && (h->flags & EVENT)) SetEvent((HANDLE)r->notify);
         else if (r->notify && (h->flags & POST)) ((void (__cdecl *)(Request *))r->notify)(r);

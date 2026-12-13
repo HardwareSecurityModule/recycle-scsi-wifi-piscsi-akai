@@ -2,14 +2,14 @@
 
 32-bit ASPI adapter for ReCycle 2.0 on Windows. The isolated copy uses the S3000XL profile at ID 6. In live mode it reads sample names and audio from a physical S1000 through SSH and PiSCSI. In offline mode it simulates SINE.
 
-## Private Windows alpha 0.2.2
+## Private Windows alpha 0.2.3
 
 For a packaged install see [START.txt](START.txt). Extract the complete ZIP and run Setup.exe.
 The C# Windows Forms launcher installs per user. It copies the user's ReCycle.exe into its session
 directory at launch. The system ASPI driver and original executable are unchanged. The package
 includes its own Python runtime. Run Set up Pi once to provision the restricted account. See [Security and migration](SECURITY.md).
 
-The Windows launcher defaults to Receive and Transmit. The launcher displays a standing warning. Transmit writes new RAM items without an extra prompt and reports verification or failure. Checking the Pi or launching saves the selected mode. Use Set up Pi to change the actual account permissions.
+The Windows launcher defaults to Receive and Transmit. The launcher displays a standing warning. Transmit writes new RAM items without an extra prompt and shows the result in the launcher, with popups only on errors. Checking the Pi or launching saves the selected mode. Use Set up Pi to change the actual account permissions.
 Each mono sample is limited to 447,429 frames pending further testing. The alpha uses single-request
 reads. The experimental range reader is only exercised by tests. The historical one-time recovery
 mechanism mentioned below is absent from the alpha. Never use a duplicate name.
@@ -60,11 +60,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-create.ps1 -Pi
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\run.ps1 -Pi pi@piscsi.local -Send
 ~~~
 
-Use Transmit As One Sample, mono, no template, and an unused name. ReCycle adds a numeric suffix to the sample. Its transfer completes locally first. The bridge submits the completed transfer automatically. Keep the Akai idle and backed up. Wait for the Verified message before another operation. No acknowledgement from ReCycle alone proves a physical write. The sampler can be left with a partial item on failure. Inspect RAM before retrying. No automatic retry, deletion or disk save is performed.
+Use Transmit As One Sample, mono, no template, and an unused name. ReCycle adds a numeric suffix to the sample. Its transfer completes locally first. The bridge submits the completed transfer automatically. Keep the Akai idle and backed up. Wait for Sent or Verified in the launcher before another operation. No acknowledgement from ReCycle alone proves a physical write. The sampler can be left with a partial item on failure. Inspect RAM before retrying. No automatic retry, deletion or disk save is performed.
 
 -Capture instead of -Send records only to the PC. Both options retain local audio in ignored build/transmit-*.rcp files. Inspect a completed file using Python 3.12 and send.py with the file path as its only argument. The optional --create user@host CLI argument explicitly sends the capture without the GUI prompt. Do not use it on an unreviewed file.
 
-The desktop decodes full XL SDATA, raw sample chunks, PDATA and KDATA into new S1000 items. The Pi chooses new destinations from fresh catalogs, refuses duplicate names and selects an unused MIDI program number. It checks the transferred audio byte for byte and verifies playback range, rate, program name/number, group count, note ranges and zone assignments. It does not compare every synthesis parameter. Stereo, templates, sliced transfers and other profiles have not been tested on hardware. Program templates are not listed.
+The desktop decodes full XL SDATA, raw sample chunks, PDATA and KDATA into new S1000 items. The Pi chooses new destinations from fresh catalogs, refuses duplicate names and selects an unused MIDI program number. Optional audio verification compares PCM, playback range and rate. It defaults off. Program name/number, group count, note ranges and zone assignments are always checked. It does not compare every synthesis parameter. Stereo, templates and other profiles have not been tested on hardware. Program templates are not listed.
 
 13 December 2026: the first SDATA allocated the RCTEST sample and returned a MIDI ACK. The first writer expected Akai REPLY and stopped before audio. The corrected writer accepted both responses. A one-use administrator ticket permitted recovery of only the newly allocated slot after matching its original fingerprint and the approved replacement. Recovery verified all 147745 frames (295490 bytes) from ReCycle's captured RCTEST     1 and created RCTEST at MIDI program 1 (zero-based) with one keygroup on note 36. Disk ID 5 was restored. This physical test used the captured transfer and the CLI. The subsequent RCSHORT test below verified the integrated confirmation flow.
 
@@ -120,7 +120,7 @@ The running ReCycle application received 103808 frames from index 4 of a five-sa
 
 ## Sliced loop playback on the S1000
 
-For a sliced loop, turn off **Transmit As One Sample** and use a fresh program name with no template. Check the MIDI notes and sample names in the RAM confirmation dialog before approving. Wait for verification, then select the program on the S1000 and play the listed notes.
+For a sliced loop, turn off **Transmit As One Sample** and use a fresh program name with no template. Check the MIDI notes and sample names in the launcher after the transfer completes, then select the program on the S1000 and play the listed notes.
 
 The RCDRUM hardware test verified four samples and four keygroups in RAM (zero-based MIDI program 1). Slices 1 through 4 mapped to MIDI notes 36, 37, 38 and 39 respectively. The operator confirmed that each key played its own slice independently.
 
@@ -134,4 +134,4 @@ The packaged 0.2.0 read-only installer created the dedicated recycle account on 
 
 ## Restricted writer hardware test
 
-The operator confirmed Receive and Transmit in 0.2.1 using the restricted account. Version 0.2.2 moves the warning to the launcher and retains post-transfer verification.
+The operator confirmed Receive and Transmit in 0.2.1 using the restricted account. Version 0.2.2 moved the warning to the launcher. Version 0.2.3 adds optional audio readback and command logging. See START.txt for log contents and privacy.

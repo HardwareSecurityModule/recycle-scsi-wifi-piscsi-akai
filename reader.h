@@ -63,7 +63,7 @@ static BOOL fetch(const BYTE *name,BYTE **out,DWORD *size) {
     if (code) {
         char error[321]={0};
         ReadFile(file,error,320,&got,NULL);
-        trace("Pi read failed: %s",error);
+        trace("Pi read failed");
         goto done;
     }
     DWORD bytes=GetFileSize(file,NULL);

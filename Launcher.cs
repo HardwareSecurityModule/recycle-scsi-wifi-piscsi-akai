@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Reflection;
 [assembly: AssemblyTitle("ReCycle-PiSCSI")]
-[assembly: AssemblyVersion("0.2.2.0")]
+[assembly: AssemblyVersion("0.2.3.0")]
 
 class Bridge : Form {
     static readonly string root = AppDomain.CurrentDomain.BaseDirectory;
@@ -18,6 +18,42 @@ class Bridge : Form {
     Label status;
     CheckBox send, offline;
     Button setup, check, launch, remove;
+    readonly Timer refresh = new Timer { Interval=600 };
+    TextBox resultBox;
+    void RefreshResult(string path=null) {
+        if(path==null)path=At(@"session\last-transfer.txt");
+        try {
+            if(!File.Exists(path))return;
+            string message;
+            using(var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
+            using(var reader=new StreamReader(file))message=reader.ReadToEnd().Replace("\r","").Replace("\n","\r\n");
+            if(resultBox.Text==message)return;
+            resultBox.Text=message;
+            resultBox.ForeColor=message.Contains("Transfer failed")?Color.Firebrick:accent;
+            resultBox.SelectionStart=0;
+            resultBox.ScrollToCaret();
+        } catch(IOException) {} catch(UnauthorizedAccessException) {}
+    }
+    void LogEvent(string message) {
+        if(!File.Exists(At(@"session\logging.enabled")))return;
+        try {
+            using(var file=new FileStream(At(@"session\aspi.log"),FileMode.Append,FileAccess.Write,FileShare.ReadWrite))
+            using(var output=new StreamWriter(file))output.WriteLine(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")+" LAUNCHER "+message);
+        } catch(IOException){} catch(UnauthorizedAccessException){}
+    }
+    CheckBox Option(int x,int y,int width,string title,string file) {
+        string path=At(@"session\"+file);
+        var box=Add(new CheckBox(),x,y,width,28,title);
+        box.Checked=File.Exists(path);
+        box.Click+=delegate {
+            try {
+                if(box.Checked)File.WriteAllText(path,"1");
+                else File.Delete(path);
+                LogEvent(title+" "+box.Checked);
+            }catch(Exception e){box.Checked=File.Exists(path);status.Text=e.Message;}
+        };
+        return box;
+    }
     bool busy;
     T Add<T>(T c,int x,int y,int w,int h,string text) where T:Control {
         c.SetBounds(x,y,w,h);
@@ -39,7 +75,7 @@ class Bridge : Form {
         Font=new Font("Segoe UI",10);
         BackColor=Color.FromArgb(244,247,249); ForeColor=ink;
         AutoScaleDimensions=new SizeF(96,96); AutoScaleMode=AutoScaleMode.Dpi;
-        ClientSize=new Size(588,602); FormBorderStyle=FormBorderStyle.FixedSingle;
+        ClientSize=new Size(588,696); FormBorderStyle=FormBorderStyle.FixedSingle;
         MaximizeBox=false; StartPosition=FormStartPosition.CenterScreen;
         Panel header=Add(new Panel {BackColor=ink},0,0,588,85,"");
         Label title=Caption(24,10,410,38,"ReCycle  /  PiSCSI");
@@ -47,7 +83,7 @@ class Bridge : Form {
         title.ForeColor=Color.White; title.BackColor=ink; header.Controls.Add(title);
         Label sub=Caption(26,49,535,25,"AKAI S1000     /     Target 6    ·    Disk 5    ·    Initiator 7    ·    LUN 0");
         sub.ForeColor=Color.LightCyan; sub.BackColor=ink; header.Controls.Add(sub);
-        Label tag=Caption(447,17,118,25,"0.2.2   ALPHA");
+        Label tag=Caption(447,17,118,25,"0.2.3   ALPHA");
         tag.TextAlign=ContentAlignment.MiddleCenter; tag.BackColor=accent; tag.ForeColor=Color.White; header.Controls.Add(tag);
         string[] saved=File.Exists(prefs)?File.ReadAllLines(prefs):new string[0];
         Caption(24,99,500,26,"ReCycle 2.0 executable");
@@ -62,8 +98,15 @@ class Bridge : Form {
         setup=ActionButton(442,201,120,"Set up Pi",async delegate {await Run("Install");});
         status=Caption(26,252,536,67,"Check Pi verifies SSH, the bridge and the disk configuration. It does not contact the sampler.");
         status.BackColor=Color.White; status.Padding=new Padding(10,0,10,0);
-        send=Add(new CheckBox(),26,330,540,28,"Enable Transmit to S1000 RAM");
-        offline=Add(new CheckBox(),26,361,535,28,"Offline simulator (synthetic SINE only)");
+        send=Add(new CheckBox(),26,330,286,28,"Enable Transmit to S1000 RAM");
+        offline=Add(new CheckBox(),26,361,286,28,"Offline simulator (synthetic SINE only)");
+        Option(317,330,251,"Verify audio after transfer","verify-audio.enabled");
+        Option(317,361,146,"Log activity","logging.enabled");
+        ActionButton(458,356,104,"View log",delegate {
+            string path=At(@"session\aspi.log");
+            if(!File.Exists(path)){status.Text="Enable Log activity and run a transfer first.";return;}
+            Process.Start(Path.Combine(Environment.SystemDirectory,"notepad.exe"),"\""+path+"\"");
+        });
         bool transmit=saved.Length<3 || saved[2]=="write";
         send.Checked=transmit;
         offline.CheckedChanged+=delegate {
@@ -77,15 +120,22 @@ class Bridge : Form {
             "When enabled, Transmit writes to RAM without asking again.\n"+
             "Back up RAM and disk first. Keep the Akai idle in normal MIDI mode.\n"+
             "Transfers pause disk emulation. A failure may leave partial items.\n"+
-            "Use new names and wait for Verified. Limit 447,429 frames per sample.");
+            "Wait for the result below. Limit 447,429 frames per sample.");
         warning.Padding=new Padding(10,0,6,0);
         warning.BackColor=Color.FromArgb(255,241,213);
         warning.ForeColor=Color.FromArgb(102,57,5);
-        remove=ActionButton(26,521,198,"Uninstall PiSCSI bridge",async delegate {await Run("Remove");});
-        ActionButton(234,521,108,"Quick start",delegate {Process.Start(Path.Combine(Environment.SystemDirectory,"notepad.exe"),"\""+At("START.txt")+"\"");});
-        launch=ActionButton(354,521,208,"Launch ReCycle",async delegate {await Run("Launch");});
+        resultBox=Add(new TextBox { Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
+            BorderStyle=BorderStyle.FixedSingle,BackColor=Color.White,ForeColor=accent },
+            26,516,536,85,"Transfer results will appear here.");
+        RefreshResult();
+        refresh.Tick+=delegate {RefreshResult();};
+        refresh.Start();
+        FormClosed+=delegate {refresh.Dispose();};
+        remove=ActionButton(26,615,198,"Uninstall PiSCSI bridge",async delegate {await Run("Remove");});
+        ActionButton(234,615,108,"Quick start",delegate {Process.Start(Path.Combine(Environment.SystemDirectory,"notepad.exe"),"\""+At("START.txt")+"\"");});
+        launch=ActionButton(354,615,208,"Launch ReCycle",async delegate {await Run("Launch");});
         launch.BackColor=accent; launch.ForeColor=Color.White; launch.FlatAppearance.BorderSize=0;
-        Caption(24,566,538,25,"In ReCycle select AKAI S3000XL via SCSI, virtual bus, ID 6.").ForeColor=accent;
+        Caption(24,660,538,25,"In ReCycle select AKAI S3000XL via SCSI, virtual bus, ID 6.").ForeColor=accent;
         FormClosing+=delegate(object o,FormClosingEventArgs e){if(busy)e.Cancel=true;};
     }
     void ResetStatus() {status.Text=offline.Checked?"Offline mode uses no SSH or sampler.":"Ready to check the "+(send.Checked?"reader and RAM creator.":"reader.");}
@@ -138,7 +188,7 @@ class Bridge : Form {
                 "\n\nThe private key is saved locally without a passphrase. Existing administrator permissions are unchanged.";
                 if(MessageBox.Show(msg,Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             }
-            busy=true; UpdateMode();
+            busy=true; UpdateMode(); LogEvent(op+" started live="+live+" transmit="+write);
             if(live)File.WriteAllLines(prefs,new[]{source,pi,write?"write":"read"});
             if(op=="Launch"){
                 Require(File.Exists(source)&&String.Equals(Path.GetFileName(source),"ReCycle.exe",StringComparison.OrdinalIgnoreCase),"Browse to your installed ReCycle.exe.");
@@ -158,7 +208,8 @@ class Bridge : Form {
                 Process.Start(p);
                 result="Launched ReCycle in "+(!live?"offline":write?"receive and transmit":"receive-only")+" mode.";
             }
-        }catch(Exception e){result=e.Message;}
+            LogEvent(op+" completed");
+        }catch(Exception e){LogEvent(op+" failed");result=e.Message;}
         finally{busy=false; UpdateMode();if(result.Length>0)status.Text=result;}
     }
     [STAThread] static int Main(string[] args) {
@@ -174,6 +225,12 @@ class Bridge : Form {
                 f.offline.Checked=false; if(!f.send.Checked)return 5;
                 f.send.Checked=false; f.offline.Checked=true; f.offline.Checked=false; if(f.send.Checked)return 6;
                 f.send.Checked=true; f.Opacity=0; f.Show(); Application.DoEvents();
+                string testFile=Path.GetTempFileName();
+                try {
+                    File.WriteAllText(testFile,"12:34:56   Sent DRUMS to RAM. Audio readback off.\nMIDI program 2, four samples, four keygroups.");
+                    f.RefreshResult(testFile);
+                    if(!f.resultBox.Text.Contains("Sent DRUMS"))return 7;
+                } finally {File.Delete(testFile);}
                 using(var b=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(b,new Rectangle(0,0,f.Width,f.Height)); b.Save(At("preview.png"));}
             }
             return 0;

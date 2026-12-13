@@ -8,6 +8,7 @@ import subprocess
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from transport import transfer_command
+import activity
 
 CHARS = "0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ#+-."
 MAX_SAMPLES = 16383
@@ -35,12 +36,14 @@ def fetch(key):
         if encode_name(name) != encoded:
             raise ValueError("Invalid sample name")
         request.update(action="get", name=name)
+    activity.begin(request)
     result = subprocess.run(
         transfer_command(host,"read"),
         input=json.dumps(request).encode("ascii"), capture_output=True,
         creationflags=subprocess.CREATE_NO_WINDOW, timeout=150)
+    error = activity.finish(request,result)
     if result.returncode:
-        raise RuntimeError(result.stderr.decode(errors="replace").strip()[:300] or "SSH failed")
+        raise RuntimeError(error[:300] or "SSH failed")
     reply = json.loads(result.stdout)
     if key == "list":
         names = reply["names"]

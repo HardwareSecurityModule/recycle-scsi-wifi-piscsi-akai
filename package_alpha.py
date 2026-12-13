@@ -14,7 +14,7 @@ windows=Path(os.environ["SystemRoot"])
 ps=windows/"System32/WindowsPowerShell/v1.0/powershell.exe"
 csc=windows/"Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 zig=root/".tools/ziglang/zig.exe"
-version="ReCycle-PiSCSI-0.2.2-alpha-win64"
+version="ReCycle-PiSCSI-0.2.3-alpha-win64"
 
 def run(*args,cwd=root):
     subprocess.run(args,cwd=cwd,check=True,timeout=180)
@@ -47,7 +47,7 @@ def build(work):
     run(ps,"-NoProfile","-ExecutionPolicy","Bypass","-File",work/"build.ps1","-Compiler",zig,cwd=work)
     shutil.copyfile(work/"build/wnaspi32.dll",session/"wnaspi32.dll")
     for f in ("receive.py","send.py","review.py","pi_reader.py","pi_create.py","transport.py",
-              "admin.py","gateway.py","provision.py","bridge.ps1","SECURITY.md","START.txt"):
+              "admin.py","activity.py","gateway.py","provision.py","bridge.ps1","SECURITY.md","START.txt"):
         shutil.copyfile(root/f,payload/f)
     for target,source in ((payload/"ReCycle-PiSCSI.exe","Launcher.cs"),(package/"Setup.exe","Setup.cs")):
         run(csc,"/nologo","/optimize+","/platform:x64","/target:winexe","/codepage:65001","/out:"+str(target),root/source)

@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 from transport import transfer_command
+import activity
 
 from pi_create import decode_job, require
 from pi_reader import name
@@ -69,17 +70,25 @@ def parse(data):
 def submit(job,host):
     require(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*@[A-Za-z0-9][A-Za-z0-9_.-]*",host),"Invalid host")
     decode_job(job)
+    job=job.copy()
+    activity.begin(job)
     raw=json.dumps(job).encode("ascii")
     require(len(raw)<48000000,"Too much audio")
     result=subprocess.run(transfer_command(host,"create"),
                           input=raw,capture_output=True,timeout=600,creationflags=subprocess.CREATE_NO_WINDOW)
+    error=activity.finish(job,result)
     if result.returncode:
-        raise RuntimeError(result.stderr.decode(errors="replace")[:400] or "Connection lost; inspect RAM")
+        raise RuntimeError(error[:400] or "Connection lost; inspect RAM")
     reply=json.loads(result.stdout)
     samples,p,g=decode_job(job)
-    require(reply["program"]==name(p[3:15]) and reply["groups"]==len(g)
-            and reply["verified"]=={k:hashlib.sha256(v[1]).hexdigest() for k,v in samples.items()},
-            "Invalid verification report")
+    require(reply["program"]==name(p[3:15]) and reply["groups"]==len(g),
+            "Invalid program report")
+    if job.get("verify_audio",True):
+        require(reply["verified"]=={k:hashlib.sha256(v[1]).hexdigest() for k,v in samples.items()},
+                "Invalid verification report")
+    else:
+        require(reply["verified"] is None and reply["created"]==list(samples),
+                "Invalid creation report")
     return reply
 
 
