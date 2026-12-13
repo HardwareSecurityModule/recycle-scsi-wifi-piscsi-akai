@@ -248,6 +248,76 @@ class Sampler:
         return bytes(result)
 
 
+# Kept outside the install directory so a helper upgrade cannot erase a receipt.
+STATE = Path("/var/lib/recycle-bridge")
+RECEIPT = STATE/"last-write.json"
+
+
+def disk_id(saved):
+    import hashlib
+    return hashlib.sha256(json.dumps(saved).encode()).hexdigest()
+
+
+def latest():
+    try:
+        return json.loads(RECEIPT.read_text())
+    except FileNotFoundError:
+        return {}
+
+
+def record_write(data,path=None):
+    STATE.mkdir(mode=0o700, exist_ok=True)
+    if STATE.is_symlink() or STATE.stat().st_uid != 0 or STATE.stat().st_mode & 0o077:
+        raise RuntimeError("Unsafe bridge state directory")
+    with tempfile.NamedTemporaryFile(mode="w",dir=STATE,delete=False) as f:
+        json.dump(data,f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(f.name,path or RECEIPT)
+    fd=os.open(STATE,os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def remember_disk(saved):
+    path=STATE/"disk.json"
+    if path.exists() and json.loads(path.read_text())!=list(saved):
+        raise RuntimeError("Previous disk recovery is outstanding. Inspect disk ID 5.")
+    record_write(saved,path)
+
+
+def finish_disk(saved):
+    restore(saved)
+    (STATE/"disk.json").unlink(missing_ok=True)
+
+
+def recover_disk():
+    """Administrator-only recovery. No user-supplied paths or bus commands."""
+    import fcntl
+    if os.geteuid()!=0:
+        raise PermissionError("Run as the Pi administrator")
+    os.environ["PATH"]="/usr/local/bin:/usr/bin:/bin:/usr/sbin"
+    with open("/run/akaisds-s1000.lock","a") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        path=STATE/"disk.json"
+        if not path.exists():
+            raise RuntimeError("No interrupted disk transaction recorded")
+        if STATE.is_symlink() or STATE.stat().st_uid or STATE.stat().st_mode & 0o077:
+            raise RuntimeError("Unsafe disk record directory")
+        saved=tuple(json.loads(path.read_text()))
+        if len(saved)!=2 or not saved[0].startswith("/") or not saved[1].endswith(saved[0]):
+            raise RuntimeError("Invalid disk record")
+        finish_disk(saved)
+        print("Original PiSCSI disk confirmed. Inspect RAM separately before sending.")
+
+
+def check_status(saved):
+    last=latest()
+    return dict(ready=True,protocol=4,disk=disk_id(saved),last=last)
+
+
 def transaction(request, bus):
     if not isinstance(request,dict):
         raise ValueError("Expected a request object")
@@ -268,7 +338,8 @@ def transaction(request, bus):
     run("systemctl", "is-active", "piscsi")
     saved = disk()
     if action == "check":
-        return {"ready": True}
+        return check_status(saved)
+    remember_disk(saved)
     try:
         run("systemctl", "stop", "piscsi")
         if run("systemctl", "show", "piscsi", "-p", "MainPID", "--value") != "0":
@@ -286,7 +357,7 @@ def transaction(request, bus):
             bus.mode("normal")
     finally:
         try:
-            restore(saved)
+            finish_disk(saved)
         except Exception as error:
             raise RuntimeError(f"Check PiSCSI disk ID 5 immediately: {error}") from error
 

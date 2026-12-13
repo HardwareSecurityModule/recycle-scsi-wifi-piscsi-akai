@@ -1,0 +1,16 @@
+ReCycle-PiSCSI
+Copyright 2026 ReCycle-PiSCSI contributors
+
+The original bridge is distributed under Apache License 2.0.
+ReCycle, PiSCSI and SCSI2Pi are external requirements. Their binaries and
+the user's audio are excluded from this distribution.
+
+The Windows package includes a subset of CPython 3.12 for Windows from
+the uv-managed python-build-standalone distribution. The standard library
+has been repackaged as a ZIP with unused modules omitted. See the included
+runtime/LICENSE.txt for Python and Microsoft component terms. Use the
+Microsoft distributable components only under their applicable Windows
+terms. No Microsoft endorsement is implied.
+
+Additional notices in licenses cover libffi, zlib and components of the
+Zig and MinGW-w64 toolchain. Third-party terms apply to those components.

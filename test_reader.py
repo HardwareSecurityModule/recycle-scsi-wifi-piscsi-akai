@@ -89,10 +89,11 @@ class RangeTests(unittest.TestCase):
 
 
 class RestoreTests(unittest.TestCase):
-    @patch("pi_reader.restore")
+    @patch("pi_reader.finish_disk")
     @patch("pi_reader.disk")
     @patch("pi_reader.run")
-    def test_interrupted_read(self,run,disk,restore):
+    @patch("pi_reader.remember_disk")
+    def test_interrupted_read(self,remember,run,disk,restore):
         from unittest.mock import Mock,call
         run.return_value="0"
         bus=Mock()
@@ -102,12 +103,13 @@ class RestoreTests(unittest.TestCase):
         self.assertEqual(bus.mode.call_args_list,[call("midi"),call("normal")])
         restore.assert_called_once_with(disk.return_value)
 
-    @patch("pi_reader.restore")
+    @patch("pi_reader.finish_disk")
     @patch("pi_reader.disk")
     @patch("pi_reader.run")
     def test_check_never_stops_service(self,run,disk,restore):
         from unittest.mock import call
-        self.assertEqual(pi_reader.transaction(dict(kind="sample",channel=0,action="check"),None),{"ready":True})
+        disk.return_value=("fixture","disk")
+        self.assertTrue(pi_reader.transaction(dict(kind="sample",channel=0,action="check"),None)["ready"])
         self.assertEqual(run.call_args_list,[call(pi_reader.EXECUTOR,"-v"),call("systemctl","is-active","piscsi")])
         restore.assert_not_called()
 

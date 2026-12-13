@@ -12,9 +12,19 @@ def enabled():
     return (folder/"logging.enabled").is_file()
 
 
+def rotate():
+    try:
+        path=folder/"aspi.log"
+        if path.stat().st_size>=5*1024*1024:
+            path.replace(folder/"aspi.previous.log")
+    except OSError:
+        pass
+
+
 def record(message):
     try:
         if enabled():
+            rotate()
             with (folder/"aspi.log").open("ab") as log:
                 line = time.strftime("%Y-%m-%d %H:%M:%S")+f" pid={os.getpid()} {message}\r\n"
                 log.write(line.encode("utf8"))

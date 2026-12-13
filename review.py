@@ -36,37 +36,69 @@ def publish(path, message):
 
 
 def review(path, host, dialog):
+    from send import transfer_lock
+    try:
+        with transfer_lock(path.parent):
+            return perform(path,host,dialog)
+    except (OSError, RuntimeError) as exc:
+        dialog(str(exc),0x10)
+        return False
+
+
+def perform(path,host,dialog):
+    from send import atomic
+    import time
+    operation=os.urandom(16).hex()
+    short=operation[:8]
+    folder=path.parent
+    marker=folder/"pending.json"
     verify=False
+    success=False
     try:
         job=parse(path.read_bytes())
         mapping=key_map(job)
-        verify=(path.parent/"verify-audio.enabled").is_file()
+        verify=(folder/"verify-audio.enabled").is_file()
         if not verify:
             job["verify_audio"]=False
         title=name(bytes.fromhex(job["program"])[3:15])
-        publish(path,f"Sending {title} to RAM... Wait for completion before using the sampler.")
-        result=submit(job,host)
+        if marker.exists():
+            raise RuntimeError("Earlier send unresolved. Use Check Pi before sending.")
+        publish(path,f"Sending {title} to RAM... [{short}] Wait for completion.")
+        result=submit(job,host,folder=folder,operation=operation)
         verb="Verified" if verify else "Sent"
         where="in" if verify else "to"
-        message=(f"{verb} {result['program']} {where} RAM. "
+        message=(f"{verb} {result['program']} {where} RAM. [{short}] "
                  + ("" if verify else "Audio readback off.")+
                  f"\nMIDI program {result['program_number']} (zero-based), "
                  f"{len(job['samples'])} sample(s), {result['groups']} keygroup(s).{mapping}")
         success=True
     except Exception as exc:
-        success=False
-        message=f"Transfer failed: {exc}\nCheck sampler RAM and disk ID 5 before retrying."
+        if marker.exists():
+            message=f"Outcome unknown [{short}]. Use Check Pi. Do not resend.\n{str(exc)[:260]}"
+        else:
+            message=f"Transfer failed before submission [{short}]: {str(exc)[:260]}"
+    activity.record("BRIDGE "+short+(" completed verify_audio="+str(verify) if success else " failed or unknown"))
+    report=dict(operation=operation,time=int(time.time()),success=success,
+                verified=success and verify,message=message)
+    errors=[]
     try:
-        activity.record("BRIDGE "+("transfer completed verify_audio="+str(verify) if success else "transfer failed"))
-        publish(path,message)
-        path.with_suffix(".result.json").write_text(json.dumps({
-            "success":success, "verified":success and verify, "message":message
-        }),encoding="utf8")
+        atomic(path.with_suffix(".result.json"),json.dumps(report))
     except OSError as exc:
-        message+=f"\nCould not save the transfer result: {exc}"
-        dialog(message,0x10)
-        return success
-    if not success:
+        errors.append(str(exc))
+    try:
+        publish(path,message)
+    except OSError as exc:
+        errors.append(str(exc))
+    if success and not errors:
+        try:
+            marker.unlink(missing_ok=True)
+            if (folder/"remove-audio.enabled").exists():
+                path.unlink(missing_ok=True)
+        except OSError as exc:
+            errors.append(str(exc))
+    if errors:
+        message+="\nLocal reporting or cleanup error. Do not resend. "+errors[0]
+    if not success or errors:
         dialog(message,0x10)
     return success
 

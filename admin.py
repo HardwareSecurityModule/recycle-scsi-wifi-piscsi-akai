@@ -7,18 +7,19 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from transport import SSH, KEY, transfer_command
+from transport import SSH, KEY as LEGACY_KEY, identity, transfer_command
+import send, activity
 
 
-def check(address, writer):
-    if not KEY.exists():
+def check(address, writer, acknowledge=False):
+    activity.folder.mkdir(exist_ok=True)
+    if not identity(address).exists():
         raise RuntimeError("Use Set up Pi to create a restricted bridge key first.")
-    reply = subprocess.run(transfer_command(address,"read"),
-        input=b'{"action":"check","kind":"sample","channel":0}', capture_output=True, timeout=30)
-    if reply.returncode:
-        raise RuntimeError("Restricted SSH or disk check failed. Check the address, host key, bridge setup and PiSCSI.")
-    if json.loads(reply.stdout) != {"ready": True}:
-        raise RuntimeError("Invalid reader response.")
+    with send.transfer_lock(activity.folder):
+        status=send.check_status(address)
+        outcome=send.reconcile(activity.folder,address,status,acknowledge)
+    if outcome:
+        print(outcome)
     if writer:
         r = subprocess.run(transfer_command(address,"can-write"),capture_output=True,timeout=15)
         if r.returncode:
@@ -27,6 +28,7 @@ def check(address, writer):
 
 
 def setup(address, writer, action):
+    KEY=identity(address)
     if address.startswith("recycle@"):
         raise ValueError("Use your Pi administrator login for setup.")
     options=["-o","ConnectTimeout=10","-o","StrictHostKeyChecking=yes"]
@@ -45,7 +47,10 @@ def setup(address, writer, action):
     files = {op:(ROOT/file).read_text(encoding="utf8") for op,file in
              [("read","pi_reader.py"),("create","pi_create.py"),("gateway","gateway.py")]}
     source = (ROOT/"provision.py").read_text(encoding="utf8")
-    source += "\nconfigure("+repr(action)+","+repr(public)+","+repr(writer)+","+repr(files)+")\n"
+    previous=None
+    if LEGACY_KEY.with_suffix(".pub").is_file():
+        previous=" ".join(LEGACY_KEY.with_suffix(".pub").read_text().split()[:2])
+    source += "\nconfigure("+repr(action)+","+repr(public)+","+repr(writer)+","+repr(files)+","+repr(previous)+")\n"
     ssh=[SSH,*options,address]
     folder = subprocess.check_output(ssh+["mktemp -d /tmp/recycle.XXXXXXXX"],text=True).strip()
     if not re.fullmatch(r"/tmp/recycle\.[A-Za-z0-9]{8}",folder):
@@ -63,10 +68,10 @@ def main():
     action, address, permission = sys.argv[1:]
     if not re.fullmatch(r"[a-z_][a-z0-9_-]*@[a-zA-Z0-9][a-zA-Z0-9.-]{0,149}", address):
         raise ValueError("Expected admin@hostname")
-    if action not in {"Check","Install","Remove"} or permission not in {"read","write"}:
+    if action not in {"Check","Install","Remove","Resolve"} or permission not in {"read","write"}:
         raise ValueError("Invalid request")
-    if action=="Check":
-        check(address, permission=="write")
+    if action in ("Check","Resolve"):
+        check(address, permission=="write",action=="Resolve")
     else:
         setup(address,permission=="write",action)
 

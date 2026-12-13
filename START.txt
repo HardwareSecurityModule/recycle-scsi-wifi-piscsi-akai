@@ -1,9 +1,9 @@
-ReCycle-PiSCSI    /    0.2.3 private alpha
+ReCycle-PiSCSI    /    0.2.4 alpha
 ==========================================
 
 Extract the whole ZIP, then run Setup.exe. No administrator rights on Windows
 are required. Open ReCycle-PiSCSI Alpha 0.2 from Start. Use your own installed
-ReCycle 2.0 for Windows. This build is unsigned and for private testing only.
+ReCycle 2.0 for Windows. This build is unsigned and experimental.
 
 Compatibility
   Windows x64, .NET Framework 4.8, Windows OpenSSH Client.
@@ -19,7 +19,8 @@ Getting started
   2. Enter your Pi administrator address as user@host. Choose Set up Pi.
      Verify the SSH fingerprint with the Pi before accepting a new key.
      Setup requires SSH and sudo on the admin account. This build creates a
-     separate recycle user and a dedicated key. Existing helpers stay intact.
+     separate recycle user and a per-host key. Run setup when upgrading.
+     Earlier clients with a shared key will stop working.
   3. Transmit is on by default. Clear it for read-only setup. To add or revoke RAM
      creation access, change the box and run Set up Pi again. Changing it
      without setup only affects the saved launcher preference. Check Pi tests restricted login,
@@ -40,10 +41,12 @@ Transfers
   finished without audio readback. Verified includes an audio comparison.
   Only errors pop up. There is no automatic disk save or rollback.
   A failure can leave partial items. Check RAM and disk ID 5 before retrying.
-  If the disk does not return, stop using the sampler disk and check PiSCSI.
+  If a reply is lost, do not resend. Use Check Pi to reconcile the write.
+  If the outcome stays unknown, inspect the sampler and disk before
+  acknowledging the warning. See SECURITY.md for disk and setup recovery.
 
 Transfer options
-  Run Set up Pi once when upgrading older helpers to 0.2.3. Both options
+  Run Set up Pi once when upgrading older helpers to 0.2.4. All options
   below start off and are remembered. Set them before starting a transfer.
   Verify audio after transfer reads each sample back and compares PCM,
   playback range and sample rate. Program and keygroup checks always run.
@@ -51,13 +54,15 @@ Transfer options
   byte counts and status. ASPI marks ReCycle commands. PI marks physical
   commands, reported after each SSH operation. View log opens a snapshot
   in Notepad. The log excludes audio payloads. Transmit captures still
-  contain audio regardless of this setting. Logs grow until removed.
+  contain audio regardless of this setting. Activity logs rotate at about
+  5 MiB. Enable Delete local audio captures to remove each new capture
+  after a successful transfer. Failed and earlier captures remain local.
 
 Privacy and removal
   Session captures (.rcp) include audio. Logs, results and captures stay
-  under %LOCALAPPDATA%\ReCycle-PiSCSI\0.2.3-alpha\session. Do not share
+  under %LOCALAPPDATA%\ReCycle-PiSCSI\0.2.4-alpha\session. Do not share
   this folder. Delete unneeded captures after closing ReCycle.
-  Protect %LOCALAPPDATA%\ReCycle-PiSCSI\keys\bridge_ed25519. It has no
+  Protect %LOCALAPPDATA%\ReCycle-PiSCSI\keys. Each key has no
   passphrase. A key holder can pause the disk, read audio and, when granted,
   create RAM items independently of ReCycle. Transfer
   SSH uses the recycle user, default port and known_hosts, ignoring SSH config.

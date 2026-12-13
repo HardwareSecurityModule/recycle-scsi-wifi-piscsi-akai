@@ -22,7 +22,7 @@ def require(condition, message):
 
 
 def decode_job(job):
-    require(isinstance(job,dict) and set(job)-{"trace","verify_audio"}=={"action","program","samples","groups"},
+    require(isinstance(job,dict) and set(job)-{"trace","verify_audio","operation","previous","disk"}=={"action","program","samples","groups"},
             "Unexpected request fields")
     require(isinstance(job["samples"],list) and 1<=len(job["samples"])<=99
             and isinstance(job["groups"],list) and 1<=len(job["groups"])<=99,
@@ -132,6 +132,36 @@ def upload(s,entries,verify_audio=True):
     return dict(program=title,program_number=number,groups=len(groups),verified=checked if verify_audio else None,created=list(samples))
 
 
+def commit_write(job,entries,bus,saved):
+    operation=job.get("operation","")
+    previous=io.latest().get("operation","")
+    require(isinstance(operation,str) and len(operation)==32 and
+            all(c in "0123456789abcdef" for c in operation),
+            "Upgrade the Windows client to 0.2.4")
+    require(operation!=previous and job.get("previous")==previous,"Write history changed")
+    require(job.get("disk")==io.disk_id(saved),"Disk changed after preflight")
+    receipt=dict(operation=operation,disk=job["disk"],state="started")
+    io.remember_disk(saved)
+    io.record_write(receipt)
+    try:
+        try:
+            io.run("systemctl","stop","piscsi")
+            require(io.run("systemctl","show","piscsi","-p","MainPID","--value")=="0","Adapter busy")
+            try:
+                bus.mode("midi")
+                result=upload(io.Sampler(bus,0),entries,job.get("verify_audio",True))
+            finally:
+                bus.mode("normal")
+        finally:
+            io.finish_disk(saved)
+    except Exception:
+        io.record_write(dict(receipt,state="inspect"))
+        raise
+    result["operation"]=operation
+    io.record_write(dict(receipt,state="complete",result=result))
+    return result
+
+
 def main():
     import fcntl
     os.environ["PATH"]="/usr/local/bin:/usr/bin:/bin:/usr/sbin"
@@ -146,16 +176,7 @@ def main():
         io.run(io.EXECUTOR,"-v")
         io.run("systemctl","is-active","piscsi")
         saved=io.disk()
-        try:
-            io.run("systemctl","stop","piscsi")
-            require(io.run("systemctl","show","piscsi","-p","MainPID","--value")=="0","Adapter busy")
-            try:
-                bus.mode("midi")
-                result=upload(io.Sampler(bus,0),entries,job.get("verify_audio",True))
-            finally:
-                bus.mode("normal")
-        finally:
-            io.restore(saved)
+        result=commit_write(job,entries,bus,saved)
     print(json.dumps(result))
 
 

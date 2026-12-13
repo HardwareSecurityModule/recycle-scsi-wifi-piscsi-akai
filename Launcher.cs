@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Reflection;
 [assembly: AssemblyTitle("ReCycle-PiSCSI")]
-[assembly: AssemblyVersion("0.2.3.0")]
+[assembly: AssemblyVersion("0.2.4.0")]
 
 class Bridge : Form {
     static readonly string root = AppDomain.CurrentDomain.BaseDirectory;
@@ -17,7 +17,7 @@ class Bridge : Form {
     TextBox exe, host;
     Label status;
     CheckBox send, offline;
-    Button setup, check, launch, remove;
+    Button setup, check, launch, remove, browse;
     readonly Timer refresh = new Timer { Interval=600 };
     TextBox resultBox;
     void RefreshResult(string path=null) {
@@ -54,7 +54,14 @@ class Bridge : Form {
         };
         return box;
     }
-    bool busy;
+    bool busy, active;
+    void TrackSession(){
+        bool running=Process.GetProcessesByName("ReCycle").Length!=0;
+        if(active==running)return;
+        active=running;
+        UpdateMode();
+        if(active)status.Text="ReCycle is running. Close it before changing launch settings.";
+    }
     T Add<T>(T c,int x,int y,int w,int h,string text) where T:Control {
         c.SetBounds(x,y,w,h);
         c.Text=text;
@@ -83,12 +90,12 @@ class Bridge : Form {
         title.ForeColor=Color.White; title.BackColor=ink; header.Controls.Add(title);
         Label sub=Caption(26,49,535,25,"AKAI S1000     /     Target 6    ·    Disk 5    ·    Initiator 7    ·    LUN 0");
         sub.ForeColor=Color.LightCyan; sub.BackColor=ink; header.Controls.Add(sub);
-        Label tag=Caption(447,17,118,25,"0.2.3   ALPHA");
+        Label tag=Caption(447,17,118,25,"0.2.4   ALPHA");
         tag.TextAlign=ContentAlignment.MiddleCenter; tag.BackColor=accent; tag.ForeColor=Color.White; header.Controls.Add(tag);
         string[] saved=File.Exists(prefs)?File.ReadAllLines(prefs):new string[0];
         Caption(24,99,500,26,"ReCycle 2.0 executable");
         exe=Add(new TextBox(),26,132,418,29,saved.Length>=2?saved[0]:@"C:\ReCycle\ReCycle.exe");
-        ActionButton(454,126,108,"Browse...",delegate {
+        browse=ActionButton(454,126,108,"Browse...",delegate {
             using(var d=new OpenFileDialog { Filter="ReCycle application|ReCycle.exe", CheckFileExists=true })
                 if(d.ShowDialog()==DialogResult.OK) exe.Text=d.FileName;
         });
@@ -116,10 +123,11 @@ class Bridge : Form {
         };
         send.CheckedChanged+=delegate {ResetStatus();};
         host.TextChanged+=delegate {ResetStatus();};
-        Label warning=Caption(26,398,536,106,
-            "When enabled, Transmit writes to RAM without asking again.\n"+
-            "Back up RAM and disk first. Keep the Akai idle in normal MIDI mode.\n"+
-            "Transfers pause disk emulation. A failure may leave partial items.\n"+
+        Option(26,391,423,"Delete local audio captures after successful transfers","remove-audio.enabled");
+        Label warning=Caption(26,422,536,87,
+            "Transmit writes directly to RAM. Back up RAM and disk first.\n"+
+            "Keep the Akai idle in normal MIDI mode. Transfers pause the disk.\n"+
+
             "Wait for the result below. Limit 447,429 frames per sample.");
         warning.Padding=new Padding(10,0,6,0);
         warning.BackColor=Color.FromArgb(255,241,213);
@@ -128,7 +136,7 @@ class Bridge : Form {
             BorderStyle=BorderStyle.FixedSingle,BackColor=Color.White,ForeColor=accent },
             26,516,536,85,"Transfer results will appear here.");
         RefreshResult();
-        refresh.Tick+=delegate {RefreshResult();};
+        refresh.Tick+=delegate {RefreshResult();if(!busy)TrackSession();};
         refresh.Start();
         FormClosed+=delegate {refresh.Dispose();};
         remove=ActionButton(26,615,198,"Uninstall PiSCSI bridge",async delegate {await Run("Remove");});
@@ -140,8 +148,9 @@ class Bridge : Form {
     }
     void ResetStatus() {status.Text=offline.Checked?"Offline mode uses no SSH or sampler.":"Ready to check the "+(send.Checked?"reader and RAM creator.":"reader.");}
     void UpdateMode() {
-        host.Enabled=check.Enabled=remove.Enabled=setup.Enabled=send.Enabled=!busy&&!offline.Checked;
-        offline.Enabled=exe.Enabled=launch.Enabled=!busy;
+        check.Enabled=!busy&&!offline.Checked;
+        host.Enabled=remove.Enabled=setup.Enabled=send.Enabled=!active&&!busy&&!offline.Checked;
+        offline.Enabled=exe.Enabled=launch.Enabled=browse.Enabled=!active&&!busy;
         if(!busy) ResetStatus();
     }
     static bool Valid(string address) {
@@ -165,7 +174,7 @@ class Bridge : Form {
     static string Configure(string op,string pi,bool write) {
         string ps=Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe");
         var p=StartInfo(ps,"-NoProfile -ExecutionPolicy Bypass -File \""+At("bridge.ps1")+"\" -Action "+op+" -Pi "+pi+(write?" -Writer":""));
-        bool quiet=op=="Check";
+        bool quiet=op=="Check"||op=="Resolve";
         p.CreateNoWindow=quiet; p.RedirectStandardOutput=quiet;
         using(Process child=Process.Start(p)) {
             string report=quiet?child.StandardOutput.ReadToEnd().Trim():"";
@@ -196,7 +205,15 @@ class Bridge : Form {
             }
             if(live) {
                 status.Text=(op=="Check"||op=="Launch")?"Checking the Pi...":"Follow the setup window. Keep this launcher open.";
-                result=await Task.Run(()=>Configure(op=="Launch"?"Check":op,pi,write));
+                bool resolve=false;
+                try {
+                    result=await Task.Run(()=>Configure(op=="Launch"?"Check":op,pi,write));
+                } catch(Exception problem) {
+                    if(op!="Check"||!problem.Message.StartsWith("Unknown outcome"))throw;
+                    if(MessageBox.Show(problem.Message+"\n\nHave you inspected the Akai RAM and original disk and confirmed the transfer has stopped? Yes clears this pending operation without resending.",Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)throw;
+                    resolve=true;
+                }
+                if(resolve) result=await Task.Run(()=>Configure("Resolve",pi,write));
                 if(op=="Remove")result="Managed bridge removed. Local key retained. Legacy helpers are unchanged.";
                 if(op=="Install")result="Setup complete. Use Check Pi to confirm readiness.";
             }
@@ -206,6 +223,7 @@ class Bridge : Form {
                 Require(!String.Equals(Path.GetFullPath(source),p.FileName,StringComparison.OrdinalIgnoreCase),"Choose the original ReCycle installation.");
                 File.Copy(source,p.FileName,true);
                 Process.Start(p);
+                active=true;
                 result="Launched ReCycle in "+(!live?"offline":write?"receive and transmit":"receive-only")+" mode.";
             }
             LogEvent(op+" completed");

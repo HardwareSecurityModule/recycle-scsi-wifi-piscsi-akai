@@ -21,7 +21,7 @@ if (Test-Path $fixture) {
     }
 }
 Set-Content -Encoding ascii -Path build\sine.inc -Value ($pcm -join ',')
-$cc = @("cc","-target","x86-windows-gnu","-std=c11","-Wall","-Wextra","-Werror","-O2")
+$cc = @("cc","-target","x86-windows-gnu","-std=c11","-Wall","-Wextra","-Werror","-O2","-s")
 & $zig @cc -shared aspi.c wnaspi32.def -o build\wnaspi32.dll
 if ($LASTEXITCODE) { throw "DLL build failed" }
 & $zig @cc test.c -o build\test.exe

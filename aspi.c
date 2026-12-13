@@ -39,6 +39,14 @@ static void trace(const char *fmt, ...) {
         if(GetFileAttributesW(path)==INVALID_FILE_ATTRIBUTES) return;
     }
     wcscpy(base,test ? L"\\test.log" : L"\\aspi.log");
+    WIN32_FILE_ATTRIBUTE_DATA meta;
+    if(!test && GetFileAttributesExW(path,GetFileExInfoStandard,&meta) &&
+        (meta.nFileSizeHigh || meta.nFileSizeLow>=5*1024*1024)) {
+        WCHAR previous[MAX_PATH];
+        wcscpy(previous,path);
+        wcscpy(wcsrchr(previous,L'\\'),L"\\aspi.previous.log");
+        MoveFileExW(path,previous,MOVEFILE_REPLACE_EXISTING);
+    }
     SYSTEMTIME t;
     GetLocalTime(&t);
     int start = snprintf(line,sizeof line,"%04u-%02u-%02u %02u:%02u:%02u.%03u ASPI pid=%lu tid=%lu ",

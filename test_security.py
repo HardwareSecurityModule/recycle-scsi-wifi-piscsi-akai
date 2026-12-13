@@ -22,7 +22,7 @@ class SecurityTests(unittest.TestCase):
             cmd=transport.transfer_command("pi@piscsi.local",op)
             self.assertEqual(cmd[-2:],["recycle@piscsi.local",op])
             for opt in ("IdentitiesOnly=yes","IdentityAgent=none","BatchMode=yes",
-                        "StrictHostKeyChecking=yes",str(transport.KEY)):
+                        "StrictHostKeyChecking=yes",str(transport.identity("pi@piscsi.local"))):
                 self.assertIn(opt,cmd)
             self.assertNotIn("pi@piscsi.local",cmd)
         for address in ("pi@x;y","x","root@-o","user@host\n"):
@@ -84,11 +84,11 @@ class SecurityTests(unittest.TestCase):
 
     def test_setup_transport(self):
         pub="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI"+"A"*43
-        with tempfile.TemporaryDirectory() as d, patch("admin.KEY",Path(d)/"test"), \
+        with tempfile.TemporaryDirectory() as d, patch("admin.identity",return_value=Path(d)/"test"), patch("admin.LEGACY_KEY",Path(d)/"legacy"), \
                 patch("admin.subprocess.check_output",return_value="/tmp/recycle.abcdefgh"), \
                 patch("admin.subprocess.run") as run, patch("admin.check") as check:
-            admin.KEY.write_text("private-key-sentinel")
-            admin.KEY.with_suffix(".pub").write_text(pub)
+            (Path(d)/"test").write_text("private-key-sentinel")
+            (Path(d)/"test").with_suffix(".pub").write_text(pub)
             admin.setup("pi@example",False,"Install")
             data=run.call_args_list[1].kwargs["input"]
             compile(data,"setup.py","exec")
