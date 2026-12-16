@@ -1,3 +1,19 @@
+# MESA-PiSCSI for Windows XP
+
+**[Download the experimental MESA build](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-akai/releases/tag/mesa-v0.1.0-alpha)** | **[Installation and testing guide](docs/MESA-XP.md)**
+
+This branch adds a 32-bit ASPI DLL for MESA II PC 1.5 and a Windows host relay for XP virtual machines. Start with the offline SINE test. S2000 and S3000XL sample reads are experimental. XP, MESA and physical sampler compatibility still need confirmation. See [building the MESA package](#building-the-mesa-package) for developer instructions.
+
+## Building the MESA package
+
+On a Windows x64 development machine, install uv and LLVM-MinGW with its i686 toolchain. Run from the checkout root and substitute the path to your compiler bin directory.
+
+~~~powershell
+uv run --no-project --python 3.12 --with pycdlib python -B scripts/package_mesa.py C:\llvm-mingw\bin
+~~~
+
+Use the uv-managed Windows CPython distribution. The build runs diagnostic and relay tests, checks the DLL imports, and produces a ZIP, guest ISO and SHA-256 files under `dist`. No Akai files or hardware are required. The release build used LLVM-MinGW 20261202. The instructions below cover the separate ReCycle application.
+
 # ReCycle-PiSCSI
 
 **[Official PiSCSI repository on GitHub](https://github.com/PiSCSI/piscsi)** · [Windows prerelease](https://github.com/HardwareSecurityModule/recycle-scsi-wifi-piscsi-akai/releases) · [Setup guide](docs/START.txt) · [Security](SECURITY.md)
@@ -50,6 +66,8 @@ Earlier hardware tests confirmed mono transfers in both directions and four slic
 
 | Directory | Contents |
 | --- | --- |
+| [src/mesa](src/mesa/) | MESA XP guest adapter and Windows host relay |
+| [tests/mesa](tests/mesa/) | XP diagnostics and offline relay tests |
 | [src/aspi](src/aspi/) | 32-bit ASPI adapter and ReCycle command handling in C |
 | [src/bridge](src/bridge/) | Python clients, SSH transport and Pi helpers |
 | [src/launcher](src/launcher/) | Windows launcher in C# |
